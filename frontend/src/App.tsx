@@ -17,6 +17,11 @@ import AboutUs from './pages/AboutUs';
 import Contact from './pages/Contact';
 import SpeakerProfile from './pages/SpeakerProfile';
 import SpeakerDashboard from './pages/SpeakerDashboard';
+import SpeakerProfileSetup from './pages/SpeakerProfileSetup';
+import BookingSpeakerForm from './pages/BookingSpeakerForm';
+import HostBookingRequests from './pages/HostBookingRequests';
+import SpeakerBookingRequests from './pages/SpeakerBookingRequests';
+import BookingDetails from './pages/BookingDetails';
 import Landing from './pages/Landing';
 import HostDashboard from './pages/HostDashboard';
 import HostProfileEdit from './pages/HostProfileEdit';
@@ -86,11 +91,21 @@ export default function App() {
         <Route path="/host/messages" element={<HostMessaging />} />
         <Route path="/host/messages/:conversationId" element={<HostMessaging />} />
 
+        {/* Host Booking Routes (Phase 2) */}
+        <Route path="/host/book-speaker/:speakerId" element={<BookingSpeakerForm />} />
+        <Route path="/host/booking-requests" element={<HostBookingRequests />} />
+        <Route path="/host/booking/:bookingId" element={<BookingDetails />} />
+
         {/* Speaker Dashboard and Management Routes */}
         <Route path="/speaker/dashboard" element={<SpeakerDashboard />} />
+        <Route path="/speaker/profile/setup" element={<SpeakerProfileSetup />} />
         <Route path="/speaker/calendar/:speakerId" element={<SpeakerCalendar />} />
         <Route path="/send-request/:speakerId" element={<SendSpeakerRequest />} />
         <Route path="/payment/:eventId" element={<PaymentFlow />} />
+
+        {/* Speaker Booking Routes (Phase 2) */}
+        <Route path="/speaker/booking-requests" element={<SpeakerBookingRequests />} />
+        <Route path="/speaker/booking/:bookingId" element={<BookingDetails />} />
       </Routes>
     </BrowserRouter>
   );

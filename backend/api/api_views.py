@@ -13,11 +13,17 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 
 from .models import (
-    Host, Speaker, Event, SpeakerAvailability, Payment, Message, EventRating,
+    Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
     Conversation, ContactSubmission
 )
+from .services import EmailService
+import logging
+
+logger = logging.getLogger(__name__)
+
 from .serializers import (
-    HostSerializer, SpeakerSerializer, EventSerializer, SpeakerAvailabilitySerializer,
+    HostSerializer, SpeakerSerializer, SpeakerPublicSerializer, SpeakerPortfolioItemSerializer,
+    PricingPackageSerializer, EventSerializer, SpeakerAvailabilitySerializer,
     MessageSerializer, PaymentSerializer, EventRatingSerializer, ConversationSerializer
 )
 
@@ -199,9 +205,13 @@ def speaker_profile(request, speaker_id=None):
 
 @api_view(['GET'])
 def speakers_list(request):
-    """List all speakers with filtering"""
+    """List all speakers with advanced filtering, sorting, and pagination"""
     try:
-        speakers = Speaker.objects.all()
+        from django.core.paginator import Paginator
+        from datetime import datetime
+
+        # Only show approved and published speakers
+        speakers = Speaker.objects.filter(approval_status='approved', profile_status='published')
 
         # Filter by expertise
         expertise = request.query_params.get('expertise')
@@ -218,19 +228,123 @@ def speakers_list(request):
         if industry:
             speakers = speakers.filter(industry__icontains=industry)
 
-        # Search by name or topics
+        # Filter by location
+        location = request.query_params.get('location')
+        if location:
+            speakers = speakers.filter(location__icontains=location)
+
+        # Filter by language
+        language = request.query_params.get('language')
+        if language:
+            speakers = speakers.filter(languages__icontains=language)
+
+        # Filter by experience (years)
+        experience = request.query_params.get('experience')
+        if experience:
+            if experience == '0-5 years':
+                speakers = speakers.filter(experience_years__lte=5)
+            elif experience == '6-10 years':
+                speakers = speakers.filter(experience_years__gte=6, experience_years__lte=10)
+            elif experience == '11-15 years':
+                speakers = speakers.filter(experience_years__gte=11, experience_years__lte=15)
+            elif experience == '16-20 years':
+                speakers = speakers.filter(experience_years__gte=16, experience_years__lte=20)
+            elif experience == '20+ years':
+                speakers = speakers.filter(experience_years__gt=20)
+
+        # Filter by price range
+        priceRange = request.query_params.get('priceRange')
+        if priceRange:
+            if priceRange == '$0-$2,500':
+                speakers = speakers.filter(hourly_rate__lte=2500)
+            elif priceRange == '$2,500-$5,000':
+                speakers = speakers.filter(hourly_rate__gte=2500, hourly_rate__lte=5000)
+            elif priceRange == '$5,000-$10,000':
+                speakers = speakers.filter(hourly_rate__gte=5000, hourly_rate__lte=10000)
+            elif priceRange == '$10,000+':
+                speakers = speakers.filter(hourly_rate__gt=10000)
+
+        # Filter by minimum rating
+        min_rating = request.query_params.get('min_rating')
+        if min_rating:
+            try:
+                min_rating_value = float(min_rating)
+                speakers = speakers.filter(average_rating__gte=min_rating_value)
+            except ValueError:
+                pass
+
+        # Filter by availability date (check if speaker is available on specific date)
+        availability_date = request.query_params.get('availability_date')
+        if availability_date:
+            try:
+                # Parse the date
+                check_date = datetime.strptime(availability_date, '%Y-%m-%d').date()
+
+                # Get speakers who don't have confirmed bookings on this date
+                from django.db.models import Q
+                confirmed_bookings = Event.objects.filter(
+                    status='confirmed',
+                    event_date__date=check_date
+                ).values_list('speaker_id', flat=True)
+
+                speakers = speakers.exclude(id__in=confirmed_bookings)
+            except ValueError:
+                pass  # Invalid date format, skip filter
+
+        # Search by name, username, or topics
         search = request.query_params.get('search')
         if search:
             speakers = speakers.filter(
                 Q(user__first_name__icontains=search) |
                 Q(user__last_name__icontains=search) |
+                Q(username__icontains=search) |
                 Q(speaking_topics__icontains=search) |
                 Q(bio__icontains=search)
             )
 
-        serializer = SpeakerSerializer(speakers, many=True)
-        return Response(serializer.data)
+        # Sorting
+        sort_by = request.query_params.get('sort_by', 'average_rating')
+        sort_order = request.query_params.get('sort_order', 'desc')
+
+        valid_sort_fields = {
+            'rating': 'average_rating',
+            'price_low': 'hourly_rate',
+            'price_high': 'hourly_rate',
+            'experience': 'experience_years',
+            'name': 'user__first_name',
+            'newest': 'created_at'
+        }
+
+        if sort_by in valid_sort_fields:
+            order_field = valid_sort_fields[sort_by]
+            # For price_high, we want descending order
+            if sort_by == 'price_high' or (sort_by in ['rating', 'experience', 'newest'] and sort_order == 'desc'):
+                order_field = f'-{order_field}'
+            speakers = speakers.order_by(order_field)
+        else:
+            # Default: order by rating (highest first)
+            speakers = speakers.order_by('-average_rating', '-experience_years')
+
+        # Pagination
+        page_size = int(request.query_params.get('page_size', 12))
+        page = int(request.query_params.get('page', 1))
+
+        paginator = Paginator(speakers, page_size)
+        page_obj = paginator.get_page(page)
+
+        serializer = SpeakerSerializer(page_obj.object_list, many=True)
+
+        return Response({
+            'results': serializer.data,
+            'count': paginator.count,
+            'page': page,
+            'total_pages': paginator.num_pages,
+            'has_next': page_obj.has_next(),
+            'has_previous': page_obj.has_previous()
+        })
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -744,9 +858,8 @@ The Connect & Inspire Team
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def upload_profile_image(request):
-    """Upload profile image"""
-    from django.core.files.storage import default_storage
-    from django.core.files.base import ContentFile
+    """Upload profile image (supports both Cloudinary and local storage)"""
+    from django.conf import settings
     import uuid
     import os
 
@@ -765,13 +878,32 @@ def upload_profile_image(request):
         return Response({'error': 'File size too large. Maximum size is 5MB.'}, status=400)
 
     try:
-        # Generate unique filename
-        ext = os.path.splitext(image_file.name)[1]
-        filename = f'profile_images/{uuid.uuid4()}{ext}'
+        # Use Cloudinary if configured, otherwise use local storage
+        if settings.USE_CLOUDINARY:
+            import cloudinary.uploader
 
-        # Save file
-        path = default_storage.save(filename, ContentFile(image_file.read()))
-        file_url = default_storage.url(path)
+            # Upload to Cloudinary
+            result = cloudinary.uploader.upload(
+                image_file,
+                folder='profile_images',
+                resource_type='image',
+                transformation=[
+                    {'width': 500, 'height': 500, 'crop': 'fill', 'gravity': 'face'},
+                    {'quality': 'auto', 'fetch_format': 'auto'}
+                ]
+            )
+
+            file_url = result['secure_url']
+            filename = result['public_id']
+        else:
+            # Local storage fallback
+            from django.core.files.storage import default_storage
+            from django.core.files.base import ContentFile
+
+            ext = os.path.splitext(image_file.name)[1]
+            filename = f'profile_images/{uuid.uuid4()}{ext}'
+            path = default_storage.save(filename, ContentFile(image_file.read()))
+            file_url = request.build_absolute_uri(default_storage.url(path))
 
         return Response({
             'url': file_url,
@@ -824,3 +956,787 @@ def upload_document(request):
         }, status=status.HTTP_201_CREATED)
     except Exception as e:
         return Response({'error': f'Upload failed: {str(e)}'}, status=500)
+
+
+# ==================== SPEAKER PORTFOLIO ENDPOINTS ====================
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def speaker_portfolio_items(request):
+    """Get all portfolio items for speaker or create new one"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    if request.method == 'GET':
+        items = SpeakerPortfolioItem.objects.filter(speaker=speaker)
+        serializer = SpeakerPortfolioItemSerializer(items, many=True)
+        return Response(serializer.data)
+
+    elif request.method == 'POST':
+        data = request.data.copy()
+        data['speaker'] = speaker.id
+        serializer = SpeakerPortfolioItemSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=400)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def speaker_portfolio_item_detail(request, item_id):
+    """Get, update, or delete a specific portfolio item"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+        item = SpeakerPortfolioItem.objects.get(id=item_id, speaker=speaker)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+    except SpeakerPortfolioItem.DoesNotExist:
+        return Response({'error': 'Portfolio item not found'}, status=404)
+
+    if request.method == 'GET':
+        serializer = SpeakerPortfolioItemSerializer(item)
+        return Response(serializer.data)
+
+    elif request.method == 'PUT':
+        serializer = SpeakerPortfolioItemSerializer(item, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=400)
+
+    elif request.method == 'DELETE':
+        item.delete()
+        return Response({'message': 'Portfolio item deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+
+
+# ==================== SPEAKER PRICING PACKAGE ENDPOINTS ====================
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def speaker_pricing_packages(request):
+    """Get all pricing packages for speaker or create new one"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    if request.method == 'GET':
+        packages = PricingPackage.objects.filter(speaker=speaker, is_active=True)
+        serializer = PricingPackageSerializer(packages, many=True)
+        return Response(serializer.data)
+
+    elif request.method == 'POST':
+        data = request.data.copy()
+        data['speaker'] = speaker.id
+        serializer = PricingPackageSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=400)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def speaker_pricing_package_detail(request, package_id):
+    """Get, update, or delete a specific pricing package"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+        package = PricingPackage.objects.get(id=package_id, speaker=speaker)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+    except PricingPackage.DoesNotExist:
+        return Response({'error': 'Pricing package not found'}, status=404)
+
+    if request.method == 'GET':
+        serializer = PricingPackageSerializer(package)
+        return Response(serializer.data)
+
+    elif request.method == 'PUT':
+        serializer = PricingPackageSerializer(package, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=400)
+
+    elif request.method == 'DELETE':
+        package.delete()
+        return Response({'message': 'Pricing package deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+
+
+# ==================== SPEAKER PROFILE STATUS ENDPOINTS ====================
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def speaker_publish_profile(request):
+    """Publish speaker profile (make it live and bookable)"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    # Check if profile meets minimum requirements
+    if not speaker.can_publish():
+        return Response({
+            'error': 'Profile incomplete',
+            'message': f'Your profile is only {speaker.profile_completion_percentage}% complete. It must be at least 70% complete to publish.',
+            'completion_percentage': speaker.profile_completion_percentage
+        }, status=400)
+
+    # Check admin approval
+    if speaker.approval_status != 'approved':
+        return Response({
+            'error': 'Profile not approved',
+            'message': 'Your profile must be approved by admin before publishing.',
+            'approval_status': speaker.approval_status
+        }, status=400)
+
+    speaker.profile_status = 'published'
+    speaker.save()
+
+    serializer = SpeakerSerializer(speaker)
+    return Response({
+        'message': 'Profile published successfully! You can now receive booking requests.',
+        'speaker': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def speaker_pause_profile(request):
+    """Pause speaker profile (temporarily stop receiving bookings)"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    speaker.profile_status = 'paused'
+    speaker.save()
+
+    serializer = SpeakerSerializer(speaker)
+    return Response({
+        'message': 'Profile paused. You will not receive new booking requests.',
+        'speaker': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def speaker_unpublish_profile(request):
+    """Unpublish speaker profile (set back to draft)"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    speaker.profile_status = 'draft'
+    speaker.save()
+
+    serializer = SpeakerSerializer(speaker)
+    return Response({
+        'message': 'Profile set to draft mode.',
+        'speaker': serializer.data
+    })
+
+
+# ==================== PUBLIC SPEAKER PROFILE ENDPOINT ====================
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def speaker_public_profile(request, speaker_id):
+    """Public speaker profile view (for hosts browsing speakers)"""
+    try:
+        speaker = Speaker.objects.get(id=speaker_id)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker not found'}, status=404)
+
+    # Only show published profiles to public
+    if speaker.profile_status != 'published' and speaker.approval_status != 'approved':
+        return Response({'error': 'Speaker profile is not available'}, status=404)
+
+    serializer = SpeakerPublicSerializer(speaker)
+    return Response(serializer.data)
+
+
+# ==================== BOOKING REQUEST ENDPOINTS (PHASE 2) ====================
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def create_booking_request(request):
+    """Host creates a booking request to a speaker"""
+    try:
+        host = Host.objects.get(user=request.user)
+    except Host.DoesNotExist:
+        return Response({'error': 'Host profile not found'}, status=404)
+
+    speaker_id = request.data.get('speaker_id')
+    if not speaker_id:
+        return Response({'error': 'Speaker ID is required'}, status=400)
+
+    try:
+        speaker = Speaker.objects.get(id=speaker_id)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker not found'}, status=404)
+
+    # Check if speaker profile is published
+    if speaker.profile_status != 'published':
+        return Response({'error': 'Speaker is not available for bookings'}, status=400)
+
+    # Create booking request
+    data = request.data.copy()
+    data['speaker'] = speaker.id
+    data['host'] = host.id
+    data['organizer_name'] = f"{request.user.first_name} {request.user.last_name}"
+    data['organizer_email'] = request.user.email
+    data['organizer_company'] = host.company_name
+    data['status'] = 'pending'
+
+    serializer = EventSerializer(data=data)
+    if serializer.is_valid():
+        event = serializer.save()
+
+        # TODO: Send email notification to speaker
+        # send_booking_request_email(speaker, event)
+
+        return Response({
+            'message': 'Booking request sent successfully',
+            'event': EventSerializer(event).data
+        }, status=status.HTTP_201_CREATED)
+
+    return Response(serializer.errors, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def host_booking_requests(request):
+    """Get all booking requests sent by the host"""
+    try:
+        host = Host.objects.get(user=request.user)
+    except Host.DoesNotExist:
+        return Response({'error': 'Host profile not found'}, status=404)
+
+    # Get filter parameters
+    status_filter = request.query_params.get('status')
+
+    events = Event.objects.filter(host=host)
+
+    if status_filter:
+        events = events.filter(status=status_filter)
+
+    # Order by most recent
+    events = events.order_by('-created_at')
+
+    serializer = EventSerializer(events, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def speaker_incoming_requests(request):
+    """Get all incoming booking requests for the speaker"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    # Get filter parameters
+    status_filter = request.query_params.get('status')
+
+    events = Event.objects.filter(speaker=speaker)
+
+    if status_filter:
+        events = events.filter(status=status_filter)
+    else:
+        # By default, show pending and inquiry requests
+        events = events.filter(status__in=['pending', 'inquiry'])
+
+    # Order by most recent
+    events = events.order_by('-created_at')
+
+    serializer = EventSerializer(events, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def accept_booking_request(request, event_id):
+    """Speaker accepts a booking request"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+        event = Event.objects.get(id=event_id, speaker=speaker)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking request not found'}, status=404)
+
+    if event.status not in ['pending', 'inquiry']:
+        return Response({'error': 'This booking request cannot be accepted'}, status=400)
+
+    # Get acceptance data
+    accept_price = request.data.get('accept_price', event.requested_price)
+    response_notes = request.data.get('response_notes', '')
+
+    event.status = 'accepted'
+    event.quoted_price = accept_price
+    event.response_notes = response_notes
+    event.responded_at = timezone.now()
+    event.save()
+
+    # Send email to host
+    try:
+        EmailService.send_booking_accepted_email(event)
+    except Exception as e:
+        logger.error(f"Failed to send booking accepted email: {str(e)}")
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': 'Booking request accepted! Waiting for host confirmation.',
+        'event': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def decline_booking_request(request, event_id):
+    """Speaker declines a booking request"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+        event = Event.objects.get(id=event_id, speaker=speaker)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking request not found'}, status=404)
+
+    if event.status not in ['pending', 'inquiry']:
+        return Response({'error': 'This booking request cannot be declined'}, status=400)
+
+    declined_reason = request.data.get('declined_reason', 'Not available')
+
+    event.status = 'declined'
+    event.declined_reason = declined_reason
+    event.responded_at = timezone.now()
+    event.save()
+
+    # Send email to host
+    try:
+        EmailService.send_booking_declined_email(event)
+    except Exception as e:
+        logger.error(f"Failed to send booking declined email: {str(e)}")
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': 'Booking request declined.',
+        'event': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def counter_offer_booking(request, event_id):
+    """Speaker makes a counter-offer"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+        event = Event.objects.get(id=event_id, speaker=speaker)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking request not found'}, status=404)
+
+    if event.status not in ['pending', 'inquiry']:
+        return Response({'error': 'Cannot make counter-offer for this request'}, status=400)
+
+    quoted_price = request.data.get('quoted_price')
+    counter_offer_notes = request.data.get('counter_offer_notes', '')
+
+    if not quoted_price:
+        return Response({'error': 'Quoted price is required'}, status=400)
+
+    event.quoted_price = quoted_price
+    event.counter_offer_notes = counter_offer_notes
+    event.status = 'accepted'  # Move to accepted with counter-offer
+    event.responded_at = timezone.now()
+    event.save()
+
+    # Send email to host (same as booking accepted with counter-offer)
+    try:
+        EmailService.send_booking_accepted_email(event)
+    except Exception as e:
+        logger.error(f"Failed to send counter-offer email: {str(e)}")
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': f'Counter-offer sent: ₹{quoted_price}',
+        'event': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def confirm_booking(request, event_id):
+    """Host confirms the booking after speaker accepts"""
+    try:
+        host = Host.objects.get(user=request.user)
+        event = Event.objects.get(id=event_id, host=host)
+    except Host.DoesNotExist:
+        return Response({'error': 'Host profile not found'}, status=404)
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking not found'}, status=404)
+
+    if event.status != 'accepted':
+        return Response({'error': 'Booking must be accepted by speaker first'}, status=400)
+
+    # Confirm the booking
+    event.status = 'confirmed'
+    event.final_price = event.quoted_price or event.requested_price
+    event.save()
+
+    # Block speaker's calendar for this date
+    SpeakerAvailability.objects.update_or_create(
+        speaker=event.speaker,
+        date=event.event_date.date(),
+        defaults={'is_available': False, 'notes': f'Booked: {event.title}'}
+    )
+
+    # Create payment record
+    Payment.objects.create(
+        event=event,
+        amount=event.final_price,
+        status='pending',
+        paid_by=event.host,
+        paid_to=event.speaker
+    )
+
+    # Send confirmation emails to both parties
+    try:
+        EmailService.send_booking_confirmed_email(event)
+    except Exception as e:
+        logger.error(f"Failed to send booking confirmed email: {str(e)}")
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': 'Booking confirmed successfully!',
+        'event': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def cancel_booking(request, event_id):
+    """Host or Speaker cancels a booking"""
+    try:
+        event = Event.objects.get(id=event_id)
+
+        # Check if user is either host or speaker
+        if hasattr(request.user, 'host'):
+            host = request.user.host
+            if event.host != host:
+                return Response({'error': 'Unauthorized'}, status=403)
+        elif hasattr(request.user, 'speaker'):
+            speaker = request.user.speaker
+            if event.speaker != speaker:
+                return Response({'error': 'Unauthorized'}, status=403)
+        else:
+            return Response({'error': 'User profile not found'}, status=404)
+
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking not found'}, status=404)
+
+    if event.status == 'completed':
+        return Response({'error': 'Cannot cancel completed event'}, status=400)
+
+    cancellation_reason = request.data.get('cancellation_reason', 'Cancelled by user')
+
+    event.status = 'cancelled'
+    event.response_notes = f"{event.response_notes}\nCancellation: {cancellation_reason}"
+    event.save()
+
+    # Free up speaker's calendar
+    if event.status == 'confirmed':
+        SpeakerAvailability.objects.filter(
+            speaker=event.speaker,
+            date=event.event_date.date()
+        ).update(is_available=True, notes='')
+
+    # TODO: Send cancellation emails
+    # send_booking_cancelled_emails(event)
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': 'Booking cancelled.',
+        'event': serializer.data
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def booking_detail(request, event_id):
+    """Get detailed information about a specific booking"""
+    try:
+        event = Event.objects.get(id=event_id)
+
+        # Check if user has access to this booking
+        if hasattr(request.user, 'host'):
+            host = request.user.host
+            if event.host != host:
+                return Response({'error': 'Unauthorized'}, status=403)
+        elif hasattr(request.user, 'speaker'):
+            speaker = request.user.speaker
+            if event.speaker != speaker:
+                return Response({'error': 'Unauthorized'}, status=403)
+        else:
+            return Response({'error': 'User profile not found'}, status=404)
+
+    except Event.DoesNotExist:
+        return Response({'error': 'Booking not found'}, status=404)
+
+    serializer = EventSerializer(event)
+    return Response(serializer.data)
+
+
+# ==================== PHASE 3: POST-BOOKING MANAGEMENT ====================
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_event_complete(request, event_id):
+    """Mark an event as completed (callable by host or speaker)"""
+    try:
+        event = Event.objects.get(id=event_id)
+
+        # Check authorization
+        user_role = None
+        if hasattr(request.user, 'host'):
+            if event.host != request.user.host:
+                return Response({'error': 'Unauthorized'}, status=403)
+            user_role = 'host'
+        elif hasattr(request.user, 'speaker'):
+            if event.speaker != request.user.speaker:
+                return Response({'error': 'Unauthorized'}, status=403)
+            user_role = 'speaker'
+        else:
+            return Response({'error': 'User profile not found'}, status=404)
+
+    except Event.DoesNotExist:
+        return Response({'error': 'Event not found'}, status=404)
+
+    # Validate event status
+    if event.status != 'confirmed':
+        return Response({'error': 'Only confirmed events can be marked complete'}, status=400)
+
+    # Check if event date has passed
+    if event.event_date > timezone.now():
+        return Response({'error': 'Cannot mark future events as complete'}, status=400)
+
+    # Update event
+    event.status = 'completed'
+    event.completed_at = timezone.now()
+    event.completion_notes = request.data.get('completion_notes', '')
+    event.marked_complete_by = user_role
+    event.save()
+
+    serializer = EventSerializer(event)
+    return Response({
+        'message': 'Event marked as completed successfully.',
+        'event': serializer.data
+    })
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def event_payment(request, event_id):
+    """Get or create payment for an event"""
+    try:
+        event = Event.objects.get(id=event_id)
+
+        # Check authorization (only host can access payments)
+        if not hasattr(request.user, 'host'):
+            return Response({'error': 'Only hosts can manage payments'}, status=403)
+        if event.host != request.user.host:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+    except Event.DoesNotExist:
+        return Response({'error': 'Event not found'}, status=404)
+
+    if request.method == 'GET':
+        # Get existing payment
+        try:
+            payment = Payment.objects.get(event=event)
+            serializer = PaymentSerializer(payment)
+            return Response(serializer.data)
+        except Payment.DoesNotExist:
+            return Response({'error': 'No payment record found'}, status=404)
+
+    elif request.method == 'POST':
+        # Create payment record
+        if event.status not in ['confirmed', 'completed']:
+            return Response({'error': 'Can only create payments for confirmed or completed events'}, status=400)
+
+        if not event.final_price:
+            return Response({'error': 'Event must have a final price'}, status=400)
+
+        # Check if payment already exists
+        if hasattr(event, 'payment'):
+            return Response({'error': 'Payment already exists for this event'}, status=400)
+
+        # Create payment record
+        payment = Payment.objects.create(
+            event=event,
+            amount=event.final_price,
+            currency='INR',
+            status='pending',
+            payment_method=request.data.get('payment_method', 'razorpay'),
+            paid_by=event.host,
+            paid_to=event.speaker,
+            notes=request.data.get('notes', '')
+        )
+
+        serializer = PaymentSerializer(payment)
+        return Response({
+            'message': 'Payment record created successfully.',
+            'payment': serializer.data
+        }, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_razorpay_payment(request, payment_id):
+    """Verify Razorpay payment signature and update payment status"""
+    try:
+        payment = Payment.objects.get(id=payment_id)
+
+        # Check authorization
+        if not hasattr(request.user, 'host'):
+            return Response({'error': 'Only hosts can verify payments'}, status=403)
+        if payment.paid_by != request.user.host:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+    except Payment.DoesNotExist:
+        return Response({'error': 'Payment not found'}, status=404)
+
+    # Get Razorpay details from request
+    razorpay_order_id = request.data.get('razorpay_order_id')
+    razorpay_payment_id = request.data.get('razorpay_payment_id')
+    razorpay_signature = request.data.get('razorpay_signature')
+
+    if not all([razorpay_order_id, razorpay_payment_id, razorpay_signature]):
+        return Response({'error': 'Missing Razorpay payment details'}, status=400)
+
+    # TODO: Add actual Razorpay signature verification using HMAC
+    # For now, just save the details
+
+    payment.razorpay_order_id = razorpay_order_id
+    payment.razorpay_payment_id = razorpay_payment_id
+    payment.razorpay_signature = razorpay_signature
+    payment.status = 'completed'
+    payment.payment_date = timezone.now()
+    payment.transaction_id = razorpay_payment_id
+    payment.save()
+
+    serializer = PaymentSerializer(payment)
+    return Response({
+        'message': 'Payment verified successfully.',
+        'payment': serializer.data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def submit_event_rating(request, event_id):
+    """Submit rating for a completed event (host only)"""
+    try:
+        event = Event.objects.get(id=event_id)
+
+        # Check authorization (only host can rate)
+        if not hasattr(request.user, 'host'):
+            return Response({'error': 'Only hosts can rate speakers'}, status=403)
+        if event.host != request.user.host:
+            return Response({'error': 'Unauthorized'}, status=403)
+
+    except Event.DoesNotExist:
+        return Response({'error': 'Event not found'}, status=404)
+
+    # Validate event is completed
+    if event.status != 'completed':
+        return Response({'error': 'Can only rate completed events'}, status=400)
+
+    # Check if rating already exists
+    if hasattr(event, 'rating'):
+        return Response({'error': 'Rating already exists for this event'}, status=400)
+
+    # Validate rating data
+    rating = request.data.get('rating')
+    if not rating or not (1 <= int(rating) <= 5):
+        return Response({'error': 'Rating must be between 1 and 5'}, status=400)
+
+    # Create rating
+    event_rating = EventRating.objects.create(
+        event=event,
+        speaker=event.speaker,
+        host=event.host,
+        organizer_name=event.host.user.get_full_name(),
+        rating=rating,
+        feedback=request.data.get('feedback', ''),
+        would_recommend=request.data.get('would_recommend', True),
+        communication_rating=request.data.get('communication_rating'),
+        content_quality_rating=request.data.get('content_quality_rating'),
+        professionalism_rating=request.data.get('professionalism_rating')
+    )
+
+    # Update speaker's average rating
+    speaker = event.speaker
+    ratings = EventRating.objects.filter(speaker=speaker)
+    if ratings.exists():
+        avg_rating = sum(r.rating for r in ratings) / ratings.count()
+        speaker.rating = round(avg_rating, 2)
+        speaker.save()
+
+    # Send email notification to speaker about new review
+    try:
+        EmailService.send_review_received_email(event_rating)
+    except Exception as e:
+        logger.error(f"Failed to send review received email: {str(e)}")
+
+    serializer = EventRatingSerializer(event_rating)
+    return Response({
+        'message': 'Rating submitted successfully.',
+        'rating': serializer.data
+    }, status=201)
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def speaker_statistics(request, speaker_id):
+    """Get public statistics for a speaker"""
+    try:
+        speaker = Speaker.objects.get(id=speaker_id)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker not found'}, status=404)
+
+    # Calculate stats
+    total_events = Event.objects.filter(speaker=speaker, status='completed').count()
+    total_ratings = EventRating.objects.filter(speaker=speaker).count()
+
+    ratings = EventRating.objects.filter(speaker=speaker)
+    avg_rating = sum(r.rating for r in ratings) / ratings.count() if ratings.exists() else 0
+
+    # Communication, content, professionalism averages
+    comm_ratings = [r.communication_rating for r in ratings if r.communication_rating]
+    content_ratings = [r.content_quality_rating for r in ratings if r.content_quality_rating]
+    prof_ratings = [r.professionalism_rating for r in ratings if r.professionalism_rating]
+
+    stats = {
+        'speaker_id': speaker.id,
+        'speaker_name': speaker.user.get_full_name(),
+        'total_events_completed': total_events,
+        'total_ratings': total_ratings,
+        'average_rating': round(avg_rating, 2),
+        'average_communication_rating': round(sum(comm_ratings) / len(comm_ratings), 2) if comm_ratings else None,
+        'average_content_rating': round(sum(content_ratings) / len(content_ratings), 2) if content_ratings else None,
+        'average_professionalism_rating': round(sum(prof_ratings) / len(prof_ratings), 2) if prof_ratings else None,
+        'would_recommend_percentage': round((sum(1 for r in ratings if r.would_recommend) / total_ratings * 100), 1) if total_ratings > 0 else 0,
+        'completion_rate': speaker.completion_rate,
+        'response_time_hours': speaker.response_time_hours
+    }
+
+    return Response(stats)

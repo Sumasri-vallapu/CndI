@@ -73,7 +73,41 @@ urlpatterns = [
     path('api/speaker/events/', api_views.speaker_events, name='api-speaker-events'),
     path('api/speaker/<int:speaker_id>/ratings/', api_views.speaker_ratings, name='api-speaker-ratings'),
 
-    # Event/Request Endpoints
+    # Speaker Portfolio Endpoints
+    path('api/speaker/portfolio/', api_views.speaker_portfolio_items, name='api-speaker-portfolio'),
+    path('api/speaker/portfolio/<int:item_id>/', api_views.speaker_portfolio_item_detail, name='api-speaker-portfolio-detail'),
+
+    # Speaker Pricing Endpoints
+    path('api/speaker/pricing-packages/', api_views.speaker_pricing_packages, name='api-speaker-pricing-packages'),
+    path('api/speaker/pricing-packages/<int:package_id>/', api_views.speaker_pricing_package_detail, name='api-speaker-pricing-package-detail'),
+
+    # Speaker Profile Status Endpoints
+    path('api/speaker/profile/publish/', api_views.speaker_publish_profile, name='api-speaker-publish-profile'),
+    path('api/speaker/profile/pause/', api_views.speaker_pause_profile, name='api-speaker-pause-profile'),
+    path('api/speaker/profile/unpublish/', api_views.speaker_unpublish_profile, name='api-speaker-unpublish-profile'),
+
+    # Public Speaker Profile
+    path('api/speakers/<int:speaker_id>/public/', api_views.speaker_public_profile, name='api-speaker-public-profile'),
+
+    # Booking Request Endpoints (Phase 2)
+    path('api/bookings/create/', api_views.create_booking_request, name='api-create-booking-request'),
+    path('api/bookings/host/requests/', api_views.host_booking_requests, name='api-host-booking-requests'),
+    path('api/bookings/speaker/incoming/', api_views.speaker_incoming_requests, name='api-speaker-incoming-requests'),
+    path('api/bookings/<int:event_id>/', api_views.booking_detail, name='api-booking-detail'),
+    path('api/bookings/<int:event_id>/accept/', api_views.accept_booking_request, name='api-accept-booking'),
+    path('api/bookings/<int:event_id>/decline/', api_views.decline_booking_request, name='api-decline-booking'),
+    path('api/bookings/<int:event_id>/counter-offer/', api_views.counter_offer_booking, name='api-counter-offer-booking'),
+    path('api/bookings/<int:event_id>/confirm/', api_views.confirm_booking, name='api-confirm-booking'),
+    path('api/bookings/<int:event_id>/cancel/', api_views.cancel_booking, name='api-cancel-booking'),
+
+    # Phase 3: Post-Booking Management Endpoints
+    path('api/events/<int:event_id>/complete/', api_views.mark_event_complete, name='api-mark-event-complete'),
+    path('api/events/<int:event_id>/payment/', api_views.event_payment, name='api-event-payment'),
+    path('api/payments/<int:payment_id>/verify-razorpay/', api_views.verify_razorpay_payment, name='api-verify-razorpay-payment'),
+    path('api/events/<int:event_id>/rate/', api_views.submit_event_rating, name='api-submit-event-rating'),
+    path('api/speakers/<int:speaker_id>/statistics/', api_views.speaker_statistics, name='api-speaker-statistics'),
+
+    # Event/Request Endpoints (Legacy - kept for backward compatibility)
     path('api/requests/create/', api_views.create_speaker_request, name='api-create-request'),
     path('api/events/<int:event_id>/', api_views.event_detail, name='api-event-detail'),
     path('api/events/<int:event_id>/update-status/', api_views.update_event_status, name='api-update-event-status'),

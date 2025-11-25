@@ -106,8 +106,18 @@ export default function FindSpeaker() {
     priceRange: 'All',
     location: 'All',
     language: 'All',
-    industry: 'All'
+    industry: 'All',
+    minRating: 'All',
+    availabilityDate: ''
   });
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  // Sorting state
+  const [sortBy, setSortBy] = useState('rating');
 
   const fetchSpeakers = useCallback(async () => {
     try {
@@ -124,14 +134,32 @@ export default function FindSpeaker() {
       if (filters.location !== 'All') params.append('location', filters.location);
       if (filters.language !== 'All') params.append('language', filters.language);
       if (filters.industry !== 'All') params.append('industry', filters.industry);
+      if (filters.minRating !== 'All') params.append('min_rating', filters.minRating);
+      if (filters.availabilityDate) params.append('availability_date', filters.availabilityDate);
+
+      // Add sorting
+      params.append('sort_by', sortBy);
+
+      // Add pagination
+      params.append('page', currentPage.toString());
+      params.append('page_size', '12');
 
       const url = `${ENDPOINTS.SPEAKERS}${params.toString() ? '?' + params.toString() : ''}`;
       const response = await fetch(url);
 
       if (!response.ok) throw new Error('Failed to fetch speakers');
       const data = await response.json();
-      // Handle paginated response from Django REST Framework
-      setSpeakers(Array.isArray(data) ? data : (data.results || []));
+
+      // Handle paginated response
+      if (data.results) {
+        setSpeakers(data.results);
+        setTotalPages(data.total_pages);
+        setTotalCount(data.count);
+      } else {
+        // Fallback for non-paginated response
+        setSpeakers(Array.isArray(data) ? data : []);
+      }
+
       setError('');
     } catch (err) {
       setError('Failed to load speakers. Please try again later.');
@@ -140,7 +168,7 @@ export default function FindSpeaker() {
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, filters]);
+  }, [searchTerm, filters, sortBy, currentPage]);
 
   // Fetch speakers from backend with filters
   // Debounce search term to avoid excessive API calls
@@ -182,14 +210,34 @@ export default function FindSpeaker() {
     language: ['All', ...Array.from(new Set(
       allSpeakersForFilters.flatMap(s => s.languages ? s.languages.split(',').map(l => l.trim()) : [])
     ))],
-    industry: ['All', ...Array.from(new Set(allSpeakersForFilters.map(s => s.industry).filter(Boolean)))]
+    industry: ['All', ...Array.from(new Set(allSpeakersForFilters.map(s => s.industry).filter(Boolean)))],
+    minRating: ['All', '4.5+', '4.0+', '3.5+', '3.0+']
+  };
+
+  const sortOptions = {
+    rating: 'Highest Rated',
+    price_low: 'Price: Low to High',
+    price_high: 'Price: High to Low',
+    experience: 'Most Experienced',
+    newest: 'Newest First'
   };
 
   const handleFilterChange = (filterType: string, value: string) => {
+    setCurrentPage(1); // Reset to page 1 when filter changes
     setFilters(prev => ({
       ...prev,
       [filterType]: value
     }));
+  };
+
+  const handleSortChange = (value: string) => {
+    setCurrentPage(1); // Reset to page 1 when sort changes
+    setSortBy(value);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSpeakerSelect = (speakerId: number) => {
@@ -230,7 +278,8 @@ export default function FindSpeaker() {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 pb-8 pt-8">
         {/* Search and Filters */}
-        <div className="mb-8">
+        <div className="mb-8 space-y-4">
+          {/* Search Bar and Sort */}
           <div className="flex flex-col md:flex-row gap-3 items-start md:items-center">
             {/* Search Bar */}
             <div className="relative flex-1 w-full">
@@ -248,45 +297,95 @@ export default function FindSpeaker() {
               />
             </div>
 
-            {/* Filter Pills */}
-            <div className="flex flex-wrap gap-3">
-              <FilterDropdown
-                label="industry"
-                displayLabel="Industry"
-                options={filterOptions.industry}
-                value={filters.industry}
-                onChange={(value) => handleFilterChange('industry', value)}
+            {/* Sort Dropdown */}
+            <select
+              value={sortBy}
+              onChange={(e) => handleSortChange(e.target.value)}
+              className="px-4 py-3 rounded-full bg-white text-black border-none focus:outline-none focus:ring-2 focus:ring-white/50 font-medium cursor-pointer"
+            >
+              {Object.entries(sortOptions).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filter Pills Row 1 */}
+          <div className="flex flex-wrap gap-3">
+            <FilterDropdown
+              label="industry"
+              displayLabel="Industry"
+              options={filterOptions.industry}
+              value={filters.industry}
+              onChange={(value) => handleFilterChange('industry', value)}
+            />
+            <FilterDropdown
+              label="location"
+              displayLabel="Location"
+              options={filterOptions.location}
+              value={filters.location}
+              onChange={(value) => handleFilterChange('location', value)}
+            />
+            <FilterDropdown
+              label="language"
+              displayLabel="Language"
+              options={filterOptions.language}
+              value={filters.language}
+              onChange={(value) => handleFilterChange('language', value)}
+            />
+            <FilterDropdown
+              label="availability"
+              displayLabel="Availability"
+              options={filterOptions.availability}
+              value={filters.availability}
+              onChange={(value) => handleFilterChange('availability', value)}
+            />
+          </div>
+
+          {/* Filter Pills Row 2 */}
+          <div className="flex flex-wrap gap-3 items-center">
+            <FilterDropdown
+              label="priceRange"
+              displayLabel="Price Range"
+              options={filterOptions.priceRange}
+              value={filters.priceRange}
+              onChange={(value) => handleFilterChange('priceRange', value)}
+            />
+            <FilterDropdown
+              label="minRating"
+              displayLabel="Rating"
+              options={filterOptions.minRating}
+              value={filters.minRating}
+              onChange={(value) => handleFilterChange('minRating', value)}
+            />
+
+            {/* Availability Date Picker */}
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black">
+              <label className="text-sm font-medium whitespace-nowrap">Available on:</label>
+              <input
+                type="date"
+                value={filters.availabilityDate}
+                onChange={(e) => handleFilterChange('availabilityDate', e.target.value)}
+                className="border-none focus:outline-none bg-transparent text-sm cursor-pointer"
+                min={new Date().toISOString().split('T')[0]}
               />
-              <FilterDropdown
-                label="location"
-                displayLabel="Location"
-                options={filterOptions.location}
-                value={filters.location}
-                onChange={(value) => handleFilterChange('location', value)}
-              />
-              <FilterDropdown
-                label="language"
-                displayLabel="Language"
-                options={filterOptions.language}
-                value={filters.language}
-                onChange={(value) => handleFilterChange('language', value)}
-              />
-              <FilterDropdown
-                label="availability"
-                displayLabel="Availability"
-                options={filterOptions.availability}
-                value={filters.availability}
-                onChange={(value) => handleFilterChange('availability', value)}
-              />
-              <FilterDropdown
-                label="priceRange"
-                displayLabel="Price Range"
-                options={filterOptions.priceRange}
-                value={filters.priceRange}
-                onChange={(value) => handleFilterChange('priceRange', value)}
-              />
+              {filters.availabilityDate && (
+                <button
+                  onClick={() => handleFilterChange('availabilityDate', '')}
+                  className="text-gray-500 hover:text-gray-700"
+                  title="Clear date"
+                >
+                  ✕
+                </button>
+              )}
             </div>
           </div>
+
+          {/* Results Count */}
+          {!loading && totalCount > 0 && (
+            <div className="text-white text-sm">
+              Showing {speakers.length} of {totalCount} speakers {currentPage > 1 && `(Page ${currentPage} of ${totalPages})`}
+            </div>
+          )}
         </div>
 
         {/* Loading State */}
@@ -402,6 +501,58 @@ export default function FindSpeaker() {
           <div className="text-center text-white py-6">
             <p className="text-lg mb-2">No speakers found</p>
             <p className="text-sm opacity-75">Try adjusting your search or filters</p>
+          </div>
+        )}
+
+        {/* Pagination Controls */}
+        {!loading && !error && speakers.length > 0 && totalPages > 1 && (
+          <div className="mt-8 flex justify-center items-center gap-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="px-4 py-2 bg-white text-black rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            >
+              Previous
+            </button>
+
+            <div className="flex gap-2">
+              {/* Show page numbers */}
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                // Smart pagination: show pages around current page
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => handlePageChange(pageNum)}
+                    className={`px-4 py-2 rounded font-medium ${
+                      currentPage === pageNum
+                        ? 'bg-white text-[#27465C]'
+                        : 'bg-white/20 text-white hover:bg-white/30'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="px-4 py-2 bg-white text-black rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            >
+              Next
+            </button>
           </div>
         )}
       </div>

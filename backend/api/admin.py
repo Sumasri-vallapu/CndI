@@ -5,7 +5,7 @@ from django.template.loader import render_to_string
 from django.conf import settings
 from .models import (
     UserProfile, State, District, Mandal, GramPanchayat,
-    Host, Speaker, Event, SpeakerAvailability, Payment, Message, EventRating,
+    Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
     OTPVerification, PendingUser, Conversation, ContactSubmission
 )
 
@@ -203,16 +203,30 @@ The Connect & Inspire Team
 
 @admin.register(Speaker)
 class SpeakerAdmin(admin.ModelAdmin):
-    list_display = ['user', 'expertise', 'experience_years', 'approval_status_colored', 'availability_status', 'created_at']
+    list_display = ['user', 'expertise', 'experience_years', 'profile_status', 'approval_status_colored', 'availability_status', 'created_at']
     search_fields = ['user__email', 'user__first_name', 'user__last_name', 'speaking_topics']
-    list_filter = ['approval_status', 'expertise', 'availability_status', 'created_at']
-    readonly_fields = ['created_at', 'updated_at', 'approved_at', 'approved_by']
+    list_filter = ['approval_status', 'profile_status', 'expertise', 'availability_status', 'pricing_type', 'created_at']
+    readonly_fields = ['created_at', 'updated_at', 'approved_at', 'approved_by', 'profile_completion_percentage']
     fieldsets = (
         ('User Information', {
             'fields': ('user', 'bio', 'profile_image', 'website')
         }),
         ('Professional Details', {
-            'fields': ('expertise', 'speaking_topics', 'experience_years', 'hourly_rate', 'industry', 'location', 'languages')
+            'fields': ('expertise', 'speaking_topics', 'experience_years', 'industry', 'location', 'languages')
+        }),
+        ('Pricing', {
+            'fields': ('pricing_type', 'hourly_rate', 'per_event_rate')
+        }),
+        ('Profile Status', {
+            'fields': ('profile_status', 'profile_completion_percentage')
+        }),
+        ('Portfolio & Past Work', {
+            'fields': ('portfolio_videos', 'portfolio_images', 'past_events'),
+            'classes': ('collapse',)
+        }),
+        ('Performance Metrics', {
+            'fields': ('response_time_hours', 'completion_rate'),
+            'classes': ('collapse',)
         }),
         ('Social Media', {
             'fields': ('social_media',),
@@ -363,6 +377,45 @@ The Connect & Inspire Team
 
         except Exception as e:
             print(f"Error sending rejection email: {e}")
+
+
+@admin.register(SpeakerPortfolioItem)
+class SpeakerPortfolioItemAdmin(admin.ModelAdmin):
+    list_display = ['speaker', 'title', 'item_type', 'is_featured', 'display_order', 'created_at']
+    search_fields = ['speaker__user__email', 'speaker__user__first_name', 'title']
+    list_filter = ['item_type', 'is_featured', 'created_at']
+    readonly_fields = ['created_at', 'updated_at']
+    list_editable = ['display_order', 'is_featured']
+    ordering = ['speaker', 'display_order', '-created_at']
+
+
+@admin.register(PricingPackage)
+class PricingPackageAdmin(admin.ModelAdmin):
+    list_display = ['speaker', 'package_name', 'package_type', 'price', 'duration_hours', 'is_active', 'display_order']
+    search_fields = ['speaker__user__email', 'speaker__user__first_name', 'package_name']
+    list_filter = ['package_type', 'is_active', 'includes_qa', 'includes_materials', 'includes_recording']
+    readonly_fields = ['created_at', 'updated_at']
+    list_editable = ['is_active', 'display_order']
+    ordering = ['speaker', 'display_order', 'price']
+    fieldsets = (
+        ('Basic Information', {
+            'fields': ('speaker', 'package_name', 'package_type', 'description', 'price', 'duration_hours')
+        }),
+        ('Includes', {
+            'fields': ('includes_qa', 'includes_materials', 'includes_recording', 'max_audience_size')
+        }),
+        ('Additional Features', {
+            'fields': ('additional_features',),
+            'classes': ('collapse',)
+        }),
+        ('Display', {
+            'fields': ('is_active', 'display_order')
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
 
 
 @admin.register(Event)
