@@ -59,8 +59,8 @@ const BookingDetails = () => {
   const handleCreatePayment = async () => {
     try {
       const result = await hostApi.createEventPayment(parseInt(bookingId!));
-      setPayment(result.payment);
-      alert(result.message);
+      setPayment(result);
+      alert('Payment created successfully!');
     } catch (err: any) {
       alert(err.response?.data?.error || 'Failed to create payment');
     }
