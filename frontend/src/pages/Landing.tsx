@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import ProfileButton from '../components/ProfileButton';
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -22,20 +23,26 @@ export default function Landing() {
             <button onClick={() => navigate('/home')} className="text-white hover:opacity-80 text-sm">Home</button>
             <button onClick={() => navigate('/about')} className="text-white hover:opacity-80 text-sm">About Us</button>
             <button onClick={() => navigate('/contact')} className="text-white hover:opacity-80 text-sm">Contact us</button>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => navigate('/host-login')}
-                className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
-              >
-                Host Sign in
-              </button>
-              <button
-                onClick={() => navigate('/speaker-login')}
-                className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
-              >
-                Speaker Sign in
-              </button>
-            </div>
+
+            {/* Show ProfileButton if logged in, otherwise show login buttons */}
+            {localStorage.getItem('access_token') ? (
+              <ProfileButton />
+            ) : (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => navigate('/host-login')}
+                  className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+                >
+                  Host Sign in
+                </button>
+                <button
+                  onClick={() => navigate('/speaker-login')}
+                  className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+                >
+                  Speaker Sign in
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </nav>

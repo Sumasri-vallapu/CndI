@@ -661,6 +661,51 @@ class PendingUser(models.Model):
         return f"{self.email} - {self.user_type}"
 
 
+class Notification(models.Model):
+    """In-app notifications for users"""
+    NOTIFICATION_TYPE_CHOICES = [
+        ('booking_request', 'Booking Request'),
+        ('booking_response', 'Booking Response'),
+        ('message', 'New Message'),
+        ('payment', 'Payment Update'),
+        ('event_reminder', 'Event Reminder'),
+        ('rating', 'New Rating'),
+        ('approval', 'Account Approval'),
+        ('system', 'System Notification'),
+    ]
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    notification_type = models.CharField(max_length=30, choices=NOTIFICATION_TYPE_CHOICES)
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    link = models.CharField(max_length=500, blank=True, help_text="URL to navigate to when clicked")
+
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    # Additional metadata for complex notifications
+    metadata = models.JSONField(default=dict, blank=True, help_text="Additional notification data")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', '-created_at']),
+            models.Index(fields=['recipient', 'is_read']),
+        ]
+
+    def __str__(self):
+        return f"{self.recipient.email} - {self.title}"
+
+    def mark_as_read(self):
+        """Mark notification as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save()
+
+
 class ContactSubmission(models.Model):
     """Contact form submissions"""
     name = models.CharField(max_length=100)

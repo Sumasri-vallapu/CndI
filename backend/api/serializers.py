@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from .models import (
     UserProfile, State, District, Mandal, GramPanchayat,
     Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
-    OTPVerification, PendingUser, Conversation
+    OTPVerification, PendingUser, Conversation, Notification
 )
 
 class LocationSerializer(serializers.ModelSerializer):
@@ -54,7 +54,7 @@ class HostSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'user', 'user_email', 'user_name', 'username', 'company_name',
             'organization_type', 'website', 'bio', 'profile_image',
-            'verified', 'total_events', 'completed_events', 'user_type',
+            'verified', 'approval_status', 'rejection_reason', 'total_events', 'completed_events', 'user_type',
             'created_at', 'updated_at'
         ]
 
@@ -102,7 +102,7 @@ class SpeakerSerializer(serializers.ModelSerializer):
             # Pricing
             'pricing_type', 'hourly_rate', 'per_event_rate',
             # Profile status
-            'profile_status', 'profile_completion_percentage',
+            'profile_status', 'profile_completion_percentage', 'approval_status', 'rejection_reason',
             # Basic info
             'availability_status', 'profile_image', 'website',
             'social_media', 'location', 'languages', 'industry',
@@ -244,6 +244,21 @@ class EventRatingSerializer(serializers.ModelSerializer):
             'would_recommend', 'communication_rating', 'content_quality_rating',
             'professionalism_rating', 'created_at'
         ]
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    """Serializer for in-app notifications"""
+    recipient_email = serializers.CharField(source='recipient.email', read_only=True)
+    recipient_name = serializers.CharField(source='recipient.get_full_name', read_only=True)
+
+    class Meta:
+        model = Notification
+        fields = [
+            'id', 'recipient', 'recipient_email', 'recipient_name',
+            'notification_type', 'title', 'message', 'link',
+            'is_read', 'read_at', 'metadata', 'created_at'
+        ]
+        read_only_fields = ['created_at', 'read_at']
 
 
 # Authentication Serializers

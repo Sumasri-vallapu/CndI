@@ -82,8 +82,8 @@ class SpeakerListView(generics.ListAPIView):
     permission_classes = [AllowAny]  # Allow public access to browse speakers
 
     def get_queryset(self):
-        # Only show approved speakers to the public
-        queryset = Speaker.objects.filter(approval_status='approved')
+        # Only show approved and published speakers to the public
+        queryset = Speaker.objects.filter(approval_status='approved', profile_status='published')
 
         # Search across name, expertise, and bio
         search = self.request.query_params.get('search', None)

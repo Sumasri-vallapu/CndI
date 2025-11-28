@@ -26,6 +26,7 @@ export default function SpeakerProfile() {
   const navigate = useNavigate();
   const { speakerId } = useParams<{ speakerId: string }>();
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
+  const [similarSpeakers, setSimilarSpeakers] = useState<Speaker[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -42,6 +43,23 @@ export default function SpeakerProfile() {
 
         const data = await response.json();
         setSpeaker(data);
+
+        // Fetch similar speakers with same expertise
+        if (data.expertise) {
+          try {
+            const similarResponse = await fetch(`${ENDPOINTS.SPEAKERS}?expertise=${data.expertise}`);
+            if (similarResponse.ok) {
+              const similarData = await similarResponse.json();
+              // Filter out current speaker and limit to 3
+              const filtered = (Array.isArray(similarData) ? similarData : similarData.results || [])
+                .filter((s: Speaker) => s.id !== data.id)
+                .slice(0, 3);
+              setSimilarSpeakers(filtered);
+            }
+          } catch (err) {
+            console.error('Error fetching similar speakers:', err);
+          }
+        }
       } catch (error) {
         console.error('Error fetching speaker:', error);
         setSpeaker(null);
@@ -269,24 +287,38 @@ export default function SpeakerProfile() {
             </div>
 
             {/* Similar Speakers */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
-              <h3 className="text-xl font-black text-white mb-4">Similar Speakers</h3>
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center gap-3 cursor-pointer hover:bg-white/10 p-2 rounded-lg transition-colors">
-                    <img
-                      src={`/img${i + 2}.png`}
-                      alt={`Speaker ${i}`}
-                      className="w-12 h-12 rounded-full object-cover"
-                    />
-                    <div className="flex-1">
-                      <div className="text-white font-medium text-sm">Dr. Expert {i}</div>
-                      <div className="text-white/70 text-xs">AI Specialist</div>
+            {similarSpeakers.length > 0 && (
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
+                <h3 className="text-xl font-black text-white mb-4">Similar Speakers</h3>
+                <div className="space-y-3">
+                  {similarSpeakers.map((similarSpeaker) => (
+                    <div
+                      key={similarSpeaker.id}
+                      onClick={() => navigate(`/speaker/${similarSpeaker.id}`)}
+                      className="flex items-center gap-3 cursor-pointer hover:bg-white/10 p-2 rounded-lg transition-colors"
+                    >
+                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-300 flex-shrink-0">
+                        {similarSpeaker.profile_image ? (
+                          <img
+                            src={similarSpeaker.profile_image}
+                            alt={similarSpeaker.user_name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-lg font-bold text-gray-600">
+                            {similarSpeaker.user_name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-white font-medium text-sm truncate">{similarSpeaker.user_name}</div>
+                        <div className="text-white/70 text-xs capitalize truncate">{similarSpeaker.expertise}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Check, Loader2 } from 'lucide-react';
 import { ENDPOINTS } from '../utils/api';
+import ProfileButton from '../components/ProfileButton';
 
 interface Speaker {
   id: number;
@@ -38,13 +39,13 @@ const FilterDropdown = ({ label, options, value, onChange, displayLabel }: {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="px-4 py-2 pr-10 rounded-full bg-white text-black border-none focus:outline-none focus:ring-2 focus:ring-white/50 capitalize cursor-pointer flex items-center gap-2 hover:bg-gray-50 transition-colors duration-200"
+        className="px-3 py-1.5 pr-8 rounded-full bg-white text-black border-none focus:outline-none focus:ring-2 focus:ring-white/50 capitalize cursor-pointer flex items-center gap-1 hover:bg-gray-50 transition-colors duration-200 text-sm whitespace-nowrap"
       >
         <span className="font-medium">
           {value === 'All' ? buttonLabel : value}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${
+          className={`w-3.5 h-3.5 text-gray-600 transition-transform duration-200 flex-shrink-0 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -257,34 +258,39 @@ export default function FindSpeaker() {
             <button onClick={() => navigate('/home')} className="text-white hover:opacity-80 text-sm">Home</button>
             <button onClick={() => navigate('/about')} className="text-white hover:opacity-80 text-sm">About Us</button>
             <button onClick={() => navigate('/contact')} className="text-white hover:opacity-80 text-sm">Contact us</button>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => navigate('/host-login')}
-                className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
-              >
-                Host Sign in
-              </button>
-              <button
-                onClick={() => navigate('/speaker-login')}
-                className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
-              >
-                Speaker Sign in
-              </button>
-            </div>
+
+            {/* Show ProfileButton if logged in, otherwise show login buttons */}
+            {localStorage.getItem('access_token') ? (
+              <ProfileButton />
+            ) : (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => navigate('/host-login')}
+                  className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+                >
+                  Host Sign in
+                </button>
+                <button
+                  onClick={() => navigate('/speaker-login')}
+                  className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+                >
+                  Speaker Sign in
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </nav>
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 pb-8 pt-8">
-        {/* Search and Filters */}
-        <div className="mb-8 space-y-4">
-          {/* Search Bar and Sort */}
-          <div className="flex flex-col md:flex-row gap-3 items-start md:items-center">
+        {/* Search and Filters - All in One Line */}
+        <div className="mb-6">
+          <div className="flex flex-wrap gap-2 items-center">
             {/* Search Bar */}
-            <div className="relative flex-1 w-full">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="relative flex-1 min-w-[200px]">
+              <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                <svg className="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
@@ -293,24 +299,11 @@ export default function FindSpeaker() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search speakers..."
-                className="w-full pl-10 pr-4 py-3 rounded-full bg-white text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/20"
+                className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white text-black text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/20"
               />
             </div>
 
-            {/* Sort Dropdown */}
-            <select
-              value={sortBy}
-              onChange={(e) => handleSortChange(e.target.value)}
-              className="px-4 py-3 rounded-full bg-white text-black border-none focus:outline-none focus:ring-2 focus:ring-white/50 font-medium cursor-pointer"
-            >
-              {Object.entries(sortOptions).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Filter Pills Row 1 */}
-          <div className="flex flex-wrap gap-3">
+            {/* All Filters */}
             <FilterDropdown
               label="industry"
               displayLabel="Industry"
@@ -339,10 +332,6 @@ export default function FindSpeaker() {
               value={filters.availability}
               onChange={(value) => handleFilterChange('availability', value)}
             />
-          </div>
-
-          {/* Filter Pills Row 2 */}
-          <div className="flex flex-wrap gap-3 items-center">
             <FilterDropdown
               label="priceRange"
               displayLabel="Price Range"
@@ -359,19 +348,19 @@ export default function FindSpeaker() {
             />
 
             {/* Availability Date Picker */}
-            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white text-black">
-              <label className="text-sm font-medium whitespace-nowrap">Available on:</label>
+            <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white text-black">
+              <label className="text-xs font-medium whitespace-nowrap">Date:</label>
               <input
                 type="date"
                 value={filters.availabilityDate}
                 onChange={(e) => handleFilterChange('availabilityDate', e.target.value)}
-                className="border-none focus:outline-none bg-transparent text-sm cursor-pointer"
+                className="border-none focus:outline-none bg-transparent text-xs cursor-pointer w-[110px]"
                 min={new Date().toISOString().split('T')[0]}
               />
               {filters.availabilityDate && (
                 <button
                   onClick={() => handleFilterChange('availabilityDate', '')}
-                  className="text-gray-500 hover:text-gray-700"
+                  className="text-gray-500 hover:text-gray-700 text-xs ml-1"
                   title="Clear date"
                 >
                   ✕
@@ -382,7 +371,7 @@ export default function FindSpeaker() {
 
           {/* Results Count */}
           {!loading && totalCount > 0 && (
-            <div className="text-white text-sm">
+            <div className="text-white text-xs mt-3">
               Showing {speakers.length} of {totalCount} speakers {currentPage > 1 && `(Page ${currentPage} of ${totalPages})`}
             </div>
           )}

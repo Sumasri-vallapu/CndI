@@ -130,6 +130,17 @@ urlpatterns = [
     # Rating Endpoints
     path('api/ratings/create/', api_views.create_rating, name='api-create-rating'),
 
+    # Notification Endpoints
+    path('api/notifications/', api_views.notifications_list, name='api-notifications-list'),
+    path('api/notifications/<int:notification_id>/read/', api_views.mark_notification_read, name='api-mark-notification-read'),
+    path('api/notifications/mark-all-read/', api_views.mark_all_notifications_read, name='api-mark-all-notifications-read'),
+    path('api/notifications/<int:notification_id>/delete/', api_views.delete_notification, name='api-delete-notification'),
+    path('api/notifications/unread-count/', api_views.unread_notifications_count, name='api-unread-notifications-count'),
+
+    # Razorpay Payment Endpoints
+    path('api/razorpay/create-order/', api_views.create_razorpay_order, name='api-create-razorpay-order'),
+    path('api/razorpay/verify-payment/', api_views.verify_razorpay_payment, name='api-verify-razorpay-payment'),
+
     # Contact Form Endpoint
     path('contact/', api_views.contact_form, name='api-contact-form'),
 

@@ -6,7 +6,7 @@ from django.conf import settings
 from .models import (
     UserProfile, State, District, Mandal, GramPanchayat,
     Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
-    OTPVerification, PendingUser, Conversation, ContactSubmission
+    OTPVerification, PendingUser, Conversation, ContactSubmission, Notification
 )
 
 
@@ -490,3 +490,28 @@ class ContactSubmissionAdmin(admin.ModelAdmin):
     list_filter = ['is_responded', 'created_at']
     readonly_fields = ['created_at']
     list_editable = ['is_responded']
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ['recipient', 'notification_type', 'title', 'is_read', 'created_at']
+    search_fields = ['recipient__email', 'recipient__first_name', 'recipient__last_name', 'title', 'message']
+    list_filter = ['notification_type', 'is_read', 'created_at']
+    readonly_fields = ['created_at', 'read_at']
+    list_editable = ['is_read']
+    date_hierarchy = 'created_at'
+    actions = ['mark_as_read', 'mark_as_unread']
+
+    @admin.action(description='Mark selected notifications as read')
+    def mark_as_read(self, request, queryset):
+        count = 0
+        for notification in queryset:
+            if not notification.is_read:
+                notification.mark_as_read()
+                count += 1
+        self.message_user(request, f'{count} notification(s) marked as read.')
+
+    @admin.action(description='Mark selected notifications as unread')
+    def mark_as_unread(self, request, queryset):
+        updated = queryset.update(is_read=False, read_at=None)
+        self.message_user(request, f'{updated} notification(s) marked as unread.')

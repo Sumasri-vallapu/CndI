@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from .models import (
     Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
-    Conversation, ContactSubmission
+    Conversation, ContactSubmission, Notification
 )
 from .services import EmailService
 import logging
@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 from .serializers import (
     HostSerializer, SpeakerSerializer, SpeakerPublicSerializer, SpeakerPortfolioItemSerializer,
     PricingPackageSerializer, EventSerializer, SpeakerAvailabilitySerializer,
-    MessageSerializer, PaymentSerializer, EventRatingSerializer, ConversationSerializer
+    MessageSerializer, PaymentSerializer, EventRatingSerializer, ConversationSerializer,
+    NotificationSerializer
 )
 
 
@@ -1740,3 +1741,268 @@ def speaker_statistics(request, speaker_id):
     }
 
     return Response(stats)
+
+
+# ==================== NOTIFICATION ENDPOINTS ====================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def notifications_list(request):
+    """Get all notifications for the current user"""
+    # Get filter parameters
+    unread_only = request.query_params.get('unread_only', 'false').lower() == 'true'
+    notification_type = request.query_params.get('type')
+    limit = request.query_params.get('limit', 50)
+
+    # Query notifications
+    notifications = Notification.objects.filter(recipient=request.user)
+
+    if unread_only:
+        notifications = notifications.filter(is_read=False)
+
+    if notification_type:
+        notifications = notifications.filter(notification_type=notification_type)
+
+    # Limit results
+    try:
+        limit = int(limit)
+        notifications = notifications[:limit]
+    except (ValueError, TypeError):
+        notifications = notifications[:50]
+
+    serializer = NotificationSerializer(notifications, many=True)
+
+    # Include unread count
+    unread_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+
+    return Response({
+        'notifications': serializer.data,
+        'unread_count': unread_count
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_notification_read(request, notification_id):
+    """Mark a specific notification as read"""
+    try:
+        notification = Notification.objects.get(id=notification_id, recipient=request.user)
+    except Notification.DoesNotExist:
+        return Response({'error': 'Notification not found'}, status=404)
+
+    notification.mark_as_read()
+
+    return Response({
+        'message': 'Notification marked as read',
+        'notification': NotificationSerializer(notification).data
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def mark_all_notifications_read(request):
+    """Mark all notifications as read for the current user"""
+    updated_count = 0
+    notifications = Notification.objects.filter(recipient=request.user, is_read=False)
+
+    for notification in notifications:
+        notification.mark_as_read()
+        updated_count += 1
+
+    return Response({
+        'message': f'{updated_count} notification(s) marked as read',
+        'updated_count': updated_count
+    })
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def delete_notification(request, notification_id):
+    """Delete a specific notification"""
+    try:
+        notification = Notification.objects.get(id=notification_id, recipient=request.user)
+    except Notification.DoesNotExist:
+        return Response({'error': 'Notification not found'}, status=404)
+
+    notification.delete()
+
+    return Response({
+        'message': 'Notification deleted successfully'
+    }, status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def unread_notifications_count(request):
+    """Get count of unread notifications"""
+    count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+
+    return Response({
+        'unread_count': count
+    })
+
+
+# ==================== RAZORPAY PAYMENT ENDPOINTS ====================
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def create_razorpay_order(request):
+    """Create a Razorpay order for payment"""
+    import razorpay
+    from django.conf import settings
+
+    # Check if user is a host
+    if not hasattr(request.user, 'host'):
+        return Response({'error': 'Only hosts can create payment orders'}, status=403)
+
+    event_id = request.data.get('event_id')
+    if not event_id:
+        return Response({'error': 'Event ID is required'}, status=400)
+
+    try:
+        event = Event.objects.get(id=event_id, host=request.user.host)
+    except Event.DoesNotExist:
+        return Response({'error': 'Event not found or unauthorized'}, status=404)
+
+    # Verify event is confirmed
+    if event.status != 'confirmed':
+        return Response({'error': 'Only confirmed events can be paid'}, status=400)
+
+    if not event.final_price:
+        return Response({'error': 'Event must have a final price'}, status=400)
+
+    # Check if payment already exists
+    payment = None
+    if hasattr(event, 'payment'):
+        payment = event.payment
+        # If payment is already completed, return error
+        if payment.status == 'completed':
+            return Response({'error': 'Payment already completed for this event'}, status=400)
+    else:
+        # Create payment record
+        payment = Payment.objects.create(
+            event=event,
+            amount=event.final_price,
+            currency='INR',
+            status='pending',
+            payment_method='razorpay',
+            paid_by=event.host,
+            paid_to=event.speaker
+        )
+
+    # Initialize Razorpay client
+    try:
+        client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+    except Exception as e:
+        return Response({'error': f'Razorpay client initialization failed: {str(e)}'}, status=500)
+
+    # Create Razorpay order
+    try:
+        # Convert amount to paise (Razorpay requires amount in smallest currency unit)
+        amount_in_paise = int(float(payment.amount) * 100)
+
+        order_data = {
+            'amount': amount_in_paise,
+            'currency': 'INR',
+            'payment_capture': '1',  # Auto capture payment
+            'notes': {
+                'event_id': event.id,
+                'event_title': event.title,
+                'payment_id': payment.id
+            }
+        }
+
+        razorpay_order = client.order.create(data=order_data)
+
+        # Save Razorpay order ID
+        payment.razorpay_order_id = razorpay_order['id']
+        payment.status = 'processing'
+        payment.save()
+
+        return Response({
+            'order_id': razorpay_order['id'],
+            'amount': razorpay_order['amount'],
+            'currency': razorpay_order['currency'],
+            'payment_id': payment.id,
+            'razorpay_key_id': settings.RAZORPAY_KEY_ID,
+            'event': {
+                'id': event.id,
+                'title': event.title,
+                'speaker_name': event.speaker.user.get_full_name()
+            }
+        }, status=status.HTTP_201_CREATED)
+
+    except Exception as e:
+        logger.error(f"Razorpay order creation failed: {str(e)}")
+        return Response({'error': f'Failed to create Razorpay order: {str(e)}'}, status=500)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_razorpay_payment(request):
+    """Verify Razorpay payment signature and update payment status"""
+    import razorpay
+    from django.conf import settings
+    import hmac
+    import hashlib
+
+    # Check if user is a host
+    if not hasattr(request.user, 'host'):
+        return Response({'error': 'Only hosts can verify payments'}, status=403)
+
+    payment_id = request.data.get('payment_id')
+    razorpay_order_id = request.data.get('razorpay_order_id')
+    razorpay_payment_id = request.data.get('razorpay_payment_id')
+    razorpay_signature = request.data.get('razorpay_signature')
+
+    if not all([payment_id, razorpay_order_id, razorpay_payment_id, razorpay_signature]):
+        return Response({'error': 'Missing payment verification details'}, status=400)
+
+    try:
+        payment = Payment.objects.get(id=payment_id, paid_by=request.user.host)
+    except Payment.DoesNotExist:
+        return Response({'error': 'Payment not found or unauthorized'}, status=404)
+
+    # Verify signature
+    try:
+        # Generate signature for verification
+        message = f"{razorpay_order_id}|{razorpay_payment_id}"
+        generated_signature = hmac.new(
+            settings.RAZORPAY_KEY_SECRET.encode('utf-8'),
+            message.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
+
+        if generated_signature != razorpay_signature:
+            payment.status = 'failed'
+            payment.notes = 'Payment verification failed: Invalid signature'
+            payment.save()
+            return Response({'error': 'Invalid payment signature'}, status=400)
+
+        # Signature verified successfully
+        payment.razorpay_order_id = razorpay_order_id
+        payment.razorpay_payment_id = razorpay_payment_id
+        payment.razorpay_signature = razorpay_signature
+        payment.status = 'completed'
+        payment.payment_date = timezone.now()
+        payment.transaction_id = razorpay_payment_id
+        payment.save()
+
+        # Send notification to speaker about payment received
+        try:
+            from .notifications import notify_payment_completed
+            notify_payment_completed(payment)
+        except Exception as e:
+            logger.error(f"Failed to send payment notification: {str(e)}")
+
+        return Response({
+            'message': 'Payment verified and completed successfully',
+            'payment': PaymentSerializer(payment).data
+        })
+
+    except Exception as e:
+        logger.error(f"Payment verification failed: {str(e)}")
+        payment.status = 'failed'
+        payment.notes = f'Payment verification error: {str(e)}'
+        payment.save()
+        return Response({'error': f'Payment verification failed: {str(e)}'}, status=500)

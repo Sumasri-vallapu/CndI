@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import ProfileButton from '../components/ProfileButton';
 
 export default function AboutUs() {
   const navigate = useNavigate();
@@ -22,12 +23,17 @@ export default function AboutUs() {
             <button onClick={() => navigate('/')} className="text-white hover:opacity-80 text-sm">Home</button>
             <button onClick={() => navigate('/about')} className="text-white hover:opacity-80 text-sm border-b-2 border-white">About Us</button>
             <button onClick={() => navigate('/contact')} className="text-white hover:opacity-80 text-sm">Contact us</button>
-            <button
-              onClick={() => navigate('/host-login')}
-              className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
-            >
-              Sign in
-            </button>
+            {/* Show ProfileButton if logged in, otherwise show login buttons */}
+            {localStorage.getItem('access_token') ? (
+              <ProfileButton />
+            ) : (
+              <button
+                onClick={() => navigate('/host-login')}
+                className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+              >
+                Sign in
+              </button>
+            )}
           </div>
         </div>
       </nav>
