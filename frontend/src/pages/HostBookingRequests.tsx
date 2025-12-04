@@ -222,13 +222,19 @@ const HostBookingRequests = () => {
 
                 {/* Status-specific information */}
                 {booking.status === 'accepted' && booking.quoted_price && (
-                  <div className="bg-green-50 p-3 rounded mb-4">
-                    <p className="text-sm font-medium text-green-800">
-                      Speaker accepted! Quoted Price: ₹{booking.quoted_price}
+                  <div className="bg-green-50 border-l-4 border-green-500 p-3 rounded mb-4">
+                    <p className="text-sm font-bold text-green-800">
+                      ✅ Speaker Accepted Your Request!
+                    </p>
+                    <p className="text-sm font-medium text-green-800 mt-1">
+                      Quoted Price: ₹{booking.quoted_price}
                     </p>
                     {booking.counter_offer_notes && (
-                      <p className="text-sm text-green-700 mt-1">{booking.counter_offer_notes}</p>
+                      <p className="text-sm text-green-700 mt-1">Note: {booking.counter_offer_notes}</p>
                     )}
+                    <p className="text-sm text-green-700 mt-2 font-medium">
+                      → Click "Pay Now" to confirm and secure this booking
+                    </p>
                   </div>
                 )}
 
@@ -258,10 +264,10 @@ const HostBookingRequests = () => {
 
                   {booking.status === 'accepted' && (
                     <button
-                      onClick={() => handleConfirmBooking(booking.id)}
-                      className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                      onClick={() => navigate(`/payment/${booking.id}?amount=${booking.quoted_price || booking.requested_price || booking.budget_max}`)}
+                      className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-medium"
                     >
-                      Confirm Booking
+                      💳 Pay Now to Confirm
                     </button>
                   )}
 

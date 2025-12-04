@@ -16,7 +16,13 @@ from .models import (
     Host, Speaker, SpeakerPortfolioItem, PricingPackage, Event, SpeakerAvailability, Payment, Message, EventRating,
     Conversation, ContactSubmission, Notification
 )
-from .services import EmailService
+from .services import EmailService, BookingEmailService
+from .notifications import (
+    notify_booking_request_received,
+    notify_booking_accepted,
+    notify_booking_declined,
+    notify_booking_confirmed
+)
 import logging
 
 logger = logging.getLogger(__name__)
@@ -83,6 +89,39 @@ def host_profile(request):
 
             return Response(response_data)
         return Response(serializer.errors, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def debug_user_profiles(request):
+    """Debug endpoint to check user profiles"""
+    user = request.user
+
+    profiles = {
+        'user_id': user.id,
+        'email': user.email,
+        'username': user.username,
+        'has_host_profile': hasattr(user, 'host'),
+        'has_speaker_profile': hasattr(user, 'speaker'),
+        'host_data': None,
+        'speaker_data': None
+    }
+
+    if hasattr(user, 'host'):
+        profiles['host_data'] = {
+            'username': user.host.username,
+            'approval_status': user.host.approval_status,
+            'created_at': user.host.created_at
+        }
+
+    if hasattr(user, 'speaker'):
+        profiles['speaker_data'] = {
+            'username': user.speaker.username,
+            'approval_status': user.speaker.approval_status,
+            'created_at': user.speaker.created_at
+        }
+
+    return Response(profiles)
 
 
 @api_view(['GET'])
@@ -1198,8 +1237,21 @@ def create_booking_request(request):
     if serializer.is_valid():
         event = serializer.save()
 
-        # TODO: Send email notification to speaker
-        # send_booking_request_email(speaker, event)
+        # Send email notification to speaker
+        try:
+            BookingEmailService.send_booking_request_email(event)
+            logger.info(f"Booking request email sent to speaker {speaker.id} for event {event.id}")
+        except Exception as e:
+            logger.error(f"Failed to send booking request email: {str(e)}")
+            # Continue even if email fails - don't block the booking creation
+
+        # Create in-app notification for speaker
+        try:
+            notify_booking_request_received(event)
+            logger.info(f"Booking request notification created for speaker {speaker.id}")
+        except Exception as e:
+            logger.error(f"Failed to create booking notification: {str(e)}")
+            # Continue even if notification fails
 
         return Response({
             'message': 'Booking request sent successfully',
@@ -1287,9 +1339,15 @@ def accept_booking_request(request, event_id):
 
     # Send email to host
     try:
-        EmailService.send_booking_accepted_email(event)
+        BookingEmailService.send_booking_accepted_email(event)
     except Exception as e:
         logger.error(f"Failed to send booking accepted email: {str(e)}")
+
+    # Create in-app notification for host
+    try:
+        notify_booking_accepted(event)
+    except Exception as e:
+        logger.error(f"Failed to create booking accepted notification: {str(e)}")
 
     serializer = EventSerializer(event)
     return Response({
@@ -1322,9 +1380,15 @@ def decline_booking_request(request, event_id):
 
     # Send email to host
     try:
-        EmailService.send_booking_declined_email(event)
+        BookingEmailService.send_booking_declined_email(event)
     except Exception as e:
         logger.error(f"Failed to send booking declined email: {str(e)}")
+
+    # Create in-app notification for host
+    try:
+        notify_booking_declined(event)
+    except Exception as e:
+        logger.error(f"Failed to create booking declined notification: {str(e)}")
 
     serializer = EventSerializer(event)
     return Response({
@@ -1362,9 +1426,15 @@ def counter_offer_booking(request, event_id):
 
     # Send email to host (same as booking accepted with counter-offer)
     try:
-        EmailService.send_booking_accepted_email(event)
+        BookingEmailService.send_booking_accepted_email(event)
     except Exception as e:
         logger.error(f"Failed to send counter-offer email: {str(e)}")
+
+    # Create in-app notification for host
+    try:
+        notify_booking_accepted(event)
+    except Exception as e:
+        logger.error(f"Failed to create counter-offer notification: {str(e)}")
 
     serializer = EventSerializer(event)
     return Response({
@@ -1411,9 +1481,15 @@ def confirm_booking(request, event_id):
 
     # Send confirmation emails to both parties
     try:
-        EmailService.send_booking_confirmed_email(event)
+        BookingEmailService.send_booking_confirmed_email(event)
     except Exception as e:
         logger.error(f"Failed to send booking confirmed email: {str(e)}")
+
+    # Create in-app notifications for both parties
+    try:
+        notify_booking_confirmed(event)
+    except Exception as e:
+        logger.error(f"Failed to create booking confirmed notification: {str(e)}")
 
     serializer = EventSerializer(event)
     return Response({
@@ -1864,12 +1940,14 @@ def create_razorpay_order(request):
     except Event.DoesNotExist:
         return Response({'error': 'Event not found or unauthorized'}, status=404)
 
-    # Verify event is confirmed
-    if event.status != 'confirmed':
-        return Response({'error': 'Only confirmed events can be paid'}, status=400)
+    # Verify event is accepted (speaker has accepted the request)
+    if event.status != 'accepted':
+        return Response({'error': 'Payment can only be made for accepted events. Current status: ' + event.status}, status=400)
 
-    if not event.final_price:
-        return Response({'error': 'Event must have a final price'}, status=400)
+    # Use quoted_price (from speaker acceptance) or requested_price as fallback
+    amount = event.quoted_price or event.requested_price or event.final_price
+    if not amount:
+        return Response({'error': 'Event must have a price (quoted_price or requested_price)'}, status=400)
 
     # Check if payment already exists
     payment = None
@@ -1879,12 +1957,12 @@ def create_razorpay_order(request):
         if payment.status == 'completed':
             return Response({'error': 'Payment already completed for this event'}, status=400)
     else:
-        # Create payment record
+        # Create payment record (will be held in escrow until event completes)
         payment = Payment.objects.create(
             event=event,
-            amount=event.final_price,
+            amount=amount,
             currency='INR',
-            status='pending',
+            status='pending',  # Will change to 'held' after successful payment
             payment_method='razorpay',
             paid_by=event.host,
             paid_to=event.speaker
@@ -1983,21 +2061,29 @@ def verify_razorpay_payment(request):
         payment.razorpay_order_id = razorpay_order_id
         payment.razorpay_payment_id = razorpay_payment_id
         payment.razorpay_signature = razorpay_signature
-        payment.status = 'completed'
+        payment.status = 'held'  # Payment held in escrow until event completes
         payment.payment_date = timezone.now()
         payment.transaction_id = razorpay_payment_id
         payment.save()
 
-        # Send notification to speaker about payment received
+        # Update event status to 'confirmed' and set final price
+        event = payment.event
+        event.status = 'confirmed'
+        event.final_price = payment.amount
+        event.save()
+
+        # Send notifications
         try:
-            from .notifications import notify_payment_completed
+            from .notifications import notify_payment_completed, notify_booking_confirmed
             notify_payment_completed(payment)
+            notify_booking_confirmed(event)
         except Exception as e:
             logger.error(f"Failed to send payment notification: {str(e)}")
 
         return Response({
-            'message': 'Payment verified and completed successfully',
-            'payment': PaymentSerializer(payment).data
+            'message': 'Payment verified successfully! Booking is now confirmed.',
+            'payment': PaymentSerializer(payment).data,
+            'event_status': event.status
         })
 
     except Exception as e:

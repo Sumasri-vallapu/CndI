@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, Calendar, Clock, MapPin, Users, DollarSign, CheckCircle, XCircle, MessageSquare } from 'lucide-react';
 import {
   getIncomingBookingRequests,
   acceptBookingRequest,
@@ -143,22 +144,39 @@ const SpeakerBookingRequests = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#27465C] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading booking requests...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto"></div>
+          <p className="mt-4 text-white">Loading booking requests...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-7xl mx-auto px-4">
+    <div className="min-h-screen bg-[#27465C]">
+      {/* Navigation */}
+      <nav className="w-full py-6 px-4 md:px-8 border-b border-white/10 bg-white/5 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <Link to="/speaker/dashboard" className="cursor-pointer">
+            <div className="text-white text-3xl font-black">C&I</div>
+            <div className="text-white/80 text-sm">Connect and Inspire</div>
+          </Link>
+          <button
+            onClick={() => navigate('/speaker/dashboard')}
+            className="flex items-center space-x-2 text-white hover:text-white/80 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            <span className="font-medium">Back to Dashboard</span>
+          </button>
+        </div>
+      </nav>
+
+      <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Incoming Booking Requests</h1>
-          <p className="text-gray-600">Review and respond to booking requests from event organizers</p>
+          <h1 className="text-3xl font-black text-white mb-2">Incoming Booking Requests</h1>
+          <p className="text-white/80">Review and respond to booking requests from event organizers</p>
         </div>
 
         {/* Error Message */}
@@ -170,7 +188,9 @@ const SpeakerBookingRequests = () => {
 
         {/* Bookings List */}
         {bookings.length === 0 ? (
-          <div className="bg-white p-8 rounded-lg shadow text-center">
+          <div className="bg-white p-12 rounded-2xl shadow-xl text-center">
+            <MessageSquare className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-gray-900 mb-2">No Booking Requests</h3>
             <p className="text-gray-600">No pending booking requests at the moment.</p>
             <p className="text-sm text-gray-500 mt-2">
               Make sure your profile is published to receive booking requests.
@@ -179,7 +199,7 @@ const SpeakerBookingRequests = () => {
         ) : (
           <div className="space-y-6">
             {bookings.map((booking) => (
-              <div key={booking.id} className="bg-white p-6 rounded-lg shadow hover:shadow-md transition">
+              <div key={booking.id} className="bg-white p-6 rounded-2xl shadow-xl hover:shadow-2xl transition-all">
                 {/* Booking Header */}
                 <div className="flex justify-between items-start mb-4">
                   <div>

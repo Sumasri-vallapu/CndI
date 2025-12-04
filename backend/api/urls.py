@@ -22,6 +22,7 @@ urlpatterns = [
     path('auth/resend-otp/', auth_views.resend_otp, name='auth-resend-otp'),
     path('auth/check-email-exists/', auth_views.check_email_exists, name='auth-check-email-exists'),
     path('auth/approval-status/', auth_views.check_approval_status, name='auth-approval-status'),
+    path('auth/token/refresh/', auth_views.refresh_token, name='auth-token-refresh'),
 
     # location api   
     path('states/', get_states, name='get_states'),
@@ -59,6 +60,9 @@ urlpatterns = [
     path('create-event-rating/', create_event_rating, name='create-event-rating'),
 
     # ==================== NEW COMPREHENSIVE API ENDPOINTS ====================
+
+    # Debug Endpoint
+    path('debug/user-profiles/', api_views.debug_user_profiles, name='api-debug-user-profiles'),
 
     # Host Endpoints
     path('host/profile/', api_views.host_profile, name='api-host-profile'),

@@ -23,17 +23,15 @@ import {
   ArrowDownRight,
   Sparkles
 } from 'lucide-react';
+import { ENDPOINTS } from '../utils/api';
+import apiClient from '../api/client';
 
 interface DashboardStats {
-  totalRequests: number;
-  pendingRequests: number;
-  upcomingEvents: number;
-  completedEvents: number;
-  rating: number;
-  totalRatings: number;
-  monthlyGrowth: number;
-  totalEarnings: number;
-  responseRate: number;
+  total_requests: number;
+  pending_requests: number;
+  accepted_requests: number;
+  upcoming_events: number;
+  completed_events: number;
 }
 
 interface ActivityItem {
@@ -47,11 +45,15 @@ interface ActivityItem {
 
 interface RecentRequest {
   id: number;
-  organizerName: string;
-  eventTitle: string;
-  eventDate: string;
-  status: 'pending' | 'accepted' | 'declined';
-  requestDate: string;
+  title: string;
+  event_date: string;
+  status: string;
+  created_at: string;
+  organizer_name: string;
+  speaker: {
+    id: number;
+    user_name: string;
+  };
 }
 
 const HostDashboard: React.FC = () => {
@@ -59,81 +61,39 @@ const HostDashboard: React.FC = () => {
   const [hostName, setHostName] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
-    totalRequests: 24,
-    pendingRequests: 3,
-    upcomingEvents: 2,
-    completedEvents: 18,
-    rating: 4.8,
-    totalRatings: 156,
-    monthlyGrowth: 12.5,
-    totalEarnings: 45000,
-    responseRate: 95
+    total_requests: 0,
+    pending_requests: 0,
+    accepted_requests: 0,
+    upcoming_events: 0,
+    completed_events: 0
   });
 
-  const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([
-    {
-      id: 1,
-      type: 'request',
-      title: 'New speaking request',
-      description: 'Tech Summit 2024 sent you a request',
-      time: '5 minutes ago',
-      icon: 'request'
-    },
-    {
-      id: 2,
-      type: 'booking',
-      title: 'Event confirmed',
-      description: 'Innovation in Medical Technology was confirmed',
-      time: '2 hours ago',
-      icon: 'calendar'
-    },
-    {
-      id: 3,
-      type: 'response',
-      title: 'Request accepted',
-      description: 'You accepted Healthcare Leaders Forum request',
-      time: '1 day ago',
-      icon: 'check'
-    },
-    {
-      id: 4,
-      type: 'completion',
-      title: 'Event completed',
-      description: 'AI in Healthcare workshop finished successfully',
-      time: '2 days ago',
-      icon: 'star'
-    }
-  ]);
-  const [recentRequests, setRecentRequests] = useState<RecentRequest[]>([
-    {
-      id: 1,
-      organizerName: "Tech Summit 2024",
-      eventTitle: "AI in Healthcare: Future Perspectives",
-      eventDate: "2024-09-15",
-      status: 'pending',
-      requestDate: "2024-09-01"
-    },
-    {
-      id: 2,
-      organizerName: "University of California",
-      eventTitle: "Innovation in Medical Technology",
-      eventDate: "2024-09-22",
-      status: 'accepted',
-      requestDate: "2024-08-28"
-    },
-    {
-      id: 3,
-      organizerName: "Healthcare Leaders Forum",
-      eventTitle: "Digital Transformation in Medicine",
-      eventDate: "2024-10-05",
-      status: 'pending',
-      requestDate: "2024-08-30"
-    }
-  ]);
+  const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([]);
+  const [recentRequests, setRecentRequests] = useState<RecentRequest[]>([]);
 
   useEffect(() => {
-    // In a real app, this would fetch from API
+    const fetchDashboardData = async () => {
+      try {
+        const response = await apiClient.get(ENDPOINTS.HOST_DASHBOARD);
+
+        const { stats, recent_requests, profile } = response.data;
+        setStats(stats);
+        setRecentRequests(recent_requests);
+        setHostName(profile.user.first_name || 'Host');
+
+      } catch (error: any) {
+        console.error('Error fetching dashboard data:', error);
+        // API client interceptor will handle 401 redirects
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+
+    // Get user info from localStorage
     const userData = localStorage.getItem('user');
     if (userData) {
       const user = JSON.parse(userData);
@@ -149,7 +109,7 @@ const HostDashboard: React.FC = () => {
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [navigate]);
 
   const handleLogout = () => {
     localStorage.removeItem('access_token');
@@ -267,7 +227,7 @@ const HostDashboard: React.FC = () => {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Pending Requests</h3>
             </div>
-            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.pendingRequests}</p>
+            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.pending_requests}</p>
           </div>
 
           {/* Upcoming Events Card */}
@@ -278,7 +238,7 @@ const HostDashboard: React.FC = () => {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Upcoming Events</h3>
             </div>
-            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.upcomingEvents}</p>
+            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.upcoming_events}</p>
           </div>
 
           {/* Completed Events Card */}
@@ -289,18 +249,18 @@ const HostDashboard: React.FC = () => {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Completed Events</h3>
             </div>
-            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.completedEvents}</p>
+            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.completed_events}</p>
           </div>
 
-          {/* Total Earnings Card */}
+          {/* Total Requests Card */}
           <div className="bg-white rounded-xl p-3 shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 hover:-translate-y-0.5">
             <div className="flex items-center space-x-2 mb-2">
               <div className="p-1.5 bg-[#27465C] rounded-lg shadow-sm">
-                <DollarSign className="w-4 h-4 text-white" />
+                <Users className="w-4 h-4 text-white" />
               </div>
-              <h3 className="text-xs font-bold text-gray-700">Total Earnings</h3>
+              <h3 className="text-xs font-bold text-gray-700">Total Requests</h3>
             </div>
-            <p className="text-2xl font-black text-[#27465C] text-center mt-1">${stats.totalEarnings.toLocaleString()}</p>
+            <p className="text-2xl font-black text-[#27465C] text-center mt-1">{stats.total_requests}</p>
           </div>
         </div>
 
@@ -326,97 +286,105 @@ const HostDashboard: React.FC = () => {
               </div>
 
               <div className="divide-y divide-gray-100">
-                {recentRequests.map((request) => (
-                  <div key={request.id} className="px-4 py-3 hover:bg-gray-50 transition-all duration-200 group">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 pr-3">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <h3 className="font-black text-black text-sm group-hover:text-[#27465C] transition-colors">{request.eventTitle}</h3>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${getStatusColor(request.status)}`}>
-                            {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                          </span>
-                        </div>
-                        <div className="flex items-center space-x-1.5 mb-1.5">
-                          <User className="w-3 h-3 text-gray-400" />
-                          <p className="text-xs font-medium text-gray-700">
-                            {request.organizerName}
-                          </p>
-                        </div>
-                        <div className="flex items-center space-x-3 text-xs text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <Calendar className="w-3 h-3" />
-                            <span>{new Date(request.eventDate).toLocaleDateString()}</span>
+                {loading ? (
+                  <div className="px-4 py-8 text-center text-gray-500">Loading requests...</div>
+                ) : recentRequests.length === 0 ? (
+                  <div className="px-4 py-8 text-center text-gray-500">No recent requests</div>
+                ) : (
+                  recentRequests.map((request) => (
+                    <div key={request.id} className="px-4 py-3 hover:bg-gray-50 transition-all duration-200 group">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 pr-3">
+                          <div className="flex items-center space-x-2 mb-2">
+                            <h3 className="font-black text-black text-sm group-hover:text-[#27465C] transition-colors">{request.title}</h3>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${getStatusColor(request.status)}`}>
+                              {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                            </span>
                           </div>
-                          <div className="flex items-center space-x-1">
-                            <Clock className="w-3 h-3" />
-                            <span>Requested {new Date(request.requestDate).toLocaleDateString()}</span>
+                          <div className="flex items-center space-x-1.5 mb-1.5">
+                            <User className="w-3 h-3 text-gray-400" />
+                            <p className="text-xs font-medium text-gray-700">
+                              {request.speaker?.user_name || 'Speaker'}
+                            </p>
+                          </div>
+                          <div className="flex items-center space-x-3 text-xs text-gray-500">
+                            <div className="flex items-center space-x-1">
+                              <Calendar className="w-3 h-3" />
+                              <span>{new Date(request.event_date).toLocaleDateString()}</span>
+                            </div>
+                            <div className="flex items-center space-x-1">
+                              <Clock className="w-3 h-3" />
+                              <span>Requested {new Date(request.created_at).toLocaleDateString()}</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center space-x-1.5">
-                        <button className="p-1.5 text-gray-400 hover:text-[#27465C] hover:bg-gray-100 rounded-lg transition-all">
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        {request.status === 'pending' && (
-                          <>
-                            <button className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all">
-                              <CheckCircle className="w-4 h-4" />
-                            </button>
-                            <button className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">
-                              <XCircle className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
+                        <div className="flex items-center space-x-1.5">
+                          <button
+                            onClick={() => navigate(`/host/requests/${request.id}`)}
+                            className="p-1.5 text-gray-400 hover:text-[#27465C] hover:bg-gray-100 rounded-lg transition-all"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>
 
-          {/* Activity Feed - Takes 1 column */}
+          {/* Quick Actions - Takes 1 column */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-xl shadow-xl overflow-hidden sticky top-4 border border-gray-200">
               <div className="px-4 py-3 bg-gradient-to-r from-[#27465C] to-[#1e3a4a] border-b border-white/10">
-                <h3 className="text-lg font-black text-white mb-0.5">Recent Activity</h3>
-                <p className="text-white/80 text-xs">Your latest updates</p>
+                <h3 className="text-lg font-black text-white mb-0.5">Quick Actions</h3>
+                <p className="text-white/80 text-xs">Manage your bookings</p>
               </div>
-              <div className="p-3 max-h-[500px] overflow-y-auto">
-                <div className="space-y-3">
-                  {activityFeed.map((activity, index) => (
-                    <div key={activity.id} className="flex items-start space-x-2 group">
-                      <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm ${
-                        activity.icon === 'request' ? 'bg-yellow-100' :
-                        activity.icon === 'check' ? 'bg-green-100' :
-                        activity.icon === 'calendar' ? 'bg-blue-100' :
-                        'bg-purple-100'
-                      }`}>
-                        {activity.icon === 'request' && <Clock className="w-4 h-4 text-yellow-600" />}
-                        {activity.icon === 'check' && <CheckCircle className="w-4 h-4 text-green-600" />}
-                        {activity.icon === 'calendar' && <Calendar className="w-4 h-4 text-blue-600" />}
-                        {activity.icon === 'star' && <Star className="w-4 h-4 text-purple-600 fill-purple-600" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-gray-900 group-hover:text-[#27465C] transition-colors">
-                          {activity.title}
-                        </p>
-                        <p className="text-xs text-gray-600 mt-0.5">
-                          {activity.description}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-0.5 flex items-center space-x-1">
-                          <Clock className="w-2.5 h-2.5" />
-                          <span>{activity.time}</span>
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="p-4 space-y-3">
+                <Link
+                  to="/find-speaker"
+                  className="flex items-center justify-between p-3 bg-gradient-to-r from-[#27465C] to-[#1e3a4a] hover:from-[#1e3a4a] hover:to-[#27465C] text-white rounded-lg transition-all shadow-md hover:shadow-lg"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Users className="w-5 h-5" />
+                    <span className="font-bold">Find Speakers</span>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
 
-                {/* View All Activity Link */}
-                <button className="w-full mt-3 py-1.5 text-xs font-medium text-[#27465C] hover:bg-gray-50 rounded-lg transition-colors">
-                  View All Activity
-                </button>
+                <Link
+                  to="/host/requests"
+                  className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-lg transition-all"
+                >
+                  <div className="flex items-center space-x-2">
+                    <MessageSquare className="w-5 h-5" />
+                    <span className="font-bold">View All Requests</span>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
+
+                <Link
+                  to="/host/messages"
+                  className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-lg transition-all"
+                >
+                  <div className="flex items-center space-x-2">
+                    <MessageSquare className="w-5 h-5" />
+                    <span className="font-bold">Messages</span>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
+
+                <Link
+                  to="/host/profile/edit"
+                  className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-lg transition-all"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Settings className="w-5 h-5" />
+                    <span className="font-bold">Edit Profile</span>
+                  </div>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
           </div>

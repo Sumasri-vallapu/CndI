@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from django.db import transaction
 from django.utils import timezone
 import logging
@@ -35,6 +36,9 @@ def signup_request(request):
         last_name = serializer.validated_data.get('last_name', '')
         
         try:
+            # LOG: Check what user_type is being sent
+            logger.info(f"Signup request for {email} with user_type: {user_type}")
+
             # Create or update pending user
             pending_user, created = PendingUser.objects.get_or_create(
                 email=email,
@@ -44,7 +48,7 @@ def signup_request(request):
                     'last_name': last_name,
                 }
             )
-            
+
             if not created:
                 # Update existing pending user
                 pending_user.user_type = user_type
@@ -52,6 +56,9 @@ def signup_request(request):
                 pending_user.last_name = last_name
                 pending_user.is_email_verified = False
                 pending_user.save()
+
+            # LOG: Verify it was saved correctly
+            logger.info(f"PendingUser created/updated for {email}: user_type={pending_user.user_type}, created={created}")
             
             # Get OTP purpose based on user type
             purpose = UserService.get_purpose_for_user_type(user_type)
@@ -154,6 +161,9 @@ def set_password(request):
             # Check if email was verified
             pending_user = PendingUser.objects.get(email=email, is_email_verified=True)
 
+            # LOG: Check the pending user's type
+            logger.info(f"Setting password for {email} - user_type from PendingUser: {pending_user.user_type}")
+
             # If username not provided, generate one from email
             if not username:
                 username = email.split('@')[0] + str(User.objects.count() + 1)
@@ -195,9 +205,13 @@ def set_password(request):
 
                     # Create specific profile based on user type
                     if pending_user.user_type == 'host':
+                        logger.info(f"Creating HOST profile for {email}")
                         Host.objects.create(user=user, username=username)
                     elif pending_user.user_type == 'speaker':
+                        logger.info(f"Creating SPEAKER profile for {email}")
                         Speaker.objects.create(user=user, username=username)
+                    else:
+                        logger.error(f"Unknown user_type: {pending_user.user_type} for {email}")
 
                     # Create basic UserProfile if it doesn't exist
                     if not hasattr(user, 'userprofile'):
@@ -590,3 +604,37 @@ def debug_pending_users(request):
         'email', 'user_type', 'first_name', 'last_name', 'is_email_verified', 'created_at'
     )
     return Response({"pending_users": list(pending)})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def refresh_token(request):
+    """
+    Refresh access token using refresh token
+    """
+    refresh_token_str = request.data.get('refresh')
+
+    if not refresh_token_str:
+        return Response({
+            'error': 'Refresh token is required'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        # Create RefreshToken instance and get new access token
+        refresh = RefreshToken(refresh_token_str)
+        new_access_token = str(refresh.access_token)
+
+        return Response({
+            'access': new_access_token
+        }, status=status.HTTP_200_OK)
+
+    except TokenError as e:
+        logger.error(f"Token refresh error: {str(e)}")
+        return Response({
+            'error': 'Invalid or expired refresh token'
+        }, status=status.HTTP_401_UNAUTHORIZED)
+    except Exception as e:
+        logger.error(f"Token refresh unexpected error: {str(e)}")
+        return Response({
+            'error': 'Failed to refresh token'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

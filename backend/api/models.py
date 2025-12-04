@@ -229,7 +229,8 @@ class Speaker(models.Model):
     )
 
     # Admin Approval Fields
-    approval_status = models.CharField(max_length=20, choices=APPROVAL_STATUS_CHOICES, default='pending')
+    # Speakers are auto-approved (unlike hosts who need manual approval)
+    approval_status = models.CharField(max_length=20, choices=APPROVAL_STATUS_CHOICES, default='approved')
     rejection_reason = models.TextField(blank=True, help_text="Reason for rejection (if applicable)")
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_speakers')

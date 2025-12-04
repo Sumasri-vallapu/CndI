@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import {
   getSpeakerProfile,
   updateSpeakerProfile,
@@ -14,6 +15,7 @@ const SpeakerProfileSetup = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [profileData, setProfileData] = useState<any>(null);
+  const [successMessage, setSuccessMessage] = useState('');
 
   // Form state
   const [basicInfo, setBasicInfo] = useState({
@@ -48,7 +50,9 @@ const SpeakerProfileSetup = () => {
 
   const loadProfile = async () => {
     try {
+      console.log('🔍 Fetching speaker profile...');
       const data = await getSpeakerProfile();
+      console.log('✅ Profile loaded:', data);
       setProfileData(data);
 
       // Pre-fill form with existing data
@@ -74,12 +78,14 @@ const SpeakerProfileSetup = () => {
       setPortfolioImages(data.portfolio_images || []);
       setPastEvents(data.past_events || []);
     } catch (err: any) {
-      console.error('Error loading profile:', err);
+      console.error('❌ Error loading profile:', err);
+      setError('Failed to load profile. Please try refreshing the page.');
     }
   };
 
   const handleNext = async () => {
     setError('');
+    setSuccessMessage('');
 
     // Save current step data
     try {
@@ -87,27 +93,43 @@ const SpeakerProfileSetup = () => {
 
       if (currentStep === 1) {
         // Save basic info
-        await updateSpeakerProfile(basicInfo);
+        console.log('💾 Saving basic info...', basicInfo);
+        const result = await updateSpeakerProfile(basicInfo);
+        console.log('✅ Basic info saved:', result);
+        setSuccessMessage('Basic information saved successfully!');
+        setProfileData(result); // Update profile data with saved result
       } else if (currentStep === 2) {
         // Save pricing
-        await updateSpeakerProfile(pricing);
+        console.log('💾 Saving pricing...', pricing);
+        const result = await updateSpeakerProfile(pricing);
+        console.log('✅ Pricing saved:', result);
+        setSuccessMessage('Pricing information saved successfully!');
+        setProfileData(result);
       } else if (currentStep === 3) {
         // Save portfolio
-        await updateSpeakerProfile({
+        console.log('💾 Saving portfolio...');
+        const result = await updateSpeakerProfile({
           portfolio_videos: portfolioVideos,
           portfolio_images: portfolioImages,
           past_events: pastEvents,
         });
+        console.log('✅ Portfolio saved:', result);
+        setSuccessMessage('Portfolio saved successfully!');
+        setProfileData(result);
       } else if (currentStep === 4) {
         // Pricing packages are created separately
         // Just move to next step
       }
 
+      // Clear success message after 3 seconds
+      setTimeout(() => setSuccessMessage(''), 3000);
+
       if (currentStep < totalSteps) {
         setCurrentStep(currentStep + 1);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to save');
+      console.error('❌ Save error:', err);
+      setError(err.response?.data?.error || err.message || 'Failed to save');
     } finally {
       setLoading(false);
     }
@@ -710,34 +732,83 @@ const SpeakerProfileSetup = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4">
+    <div className="min-h-screen bg-[#27465C]">
+      {/* Navigation */}
+      <nav className="w-full py-6 px-4 md:px-8 border-b border-white/10 bg-white/5 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <Link to="/speaker/dashboard" className="cursor-pointer">
+            <div className="text-white text-3xl font-black">C&I</div>
+            <div className="text-white/80 text-sm">Connect and Inspire</div>
+          </Link>
+          <button
+            onClick={() => navigate('/speaker/dashboard')}
+            className="flex items-center space-x-2 text-white hover:text-white/80 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            <span className="font-medium">Back to Dashboard</span>
+          </button>
+        </div>
+      </nav>
+
+      <div className="max-w-4xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-3xl font-black text-white mb-2">Profile Setup</h1>
+          <p className="text-white/80">Complete your speaker profile to start receiving bookings</p>
+
+          {/* User Verification Info */}
+          {profileData?.user_info && (
+            <div className="mt-4 bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+              <div className="flex items-center space-x-2 text-white">
+                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                <span className="text-sm font-medium">Logged in as:</span>
+              </div>
+              <div className="mt-2 text-white/90">
+                <p className="font-semibold">{profileData.user_info.email}</p>
+                {profileData.user_info.full_name && (
+                  <p className="text-sm">{profileData.user_info.full_name}</p>
+                )}
+                <p className="text-xs text-white/60 mt-1">Speaker ID: #{profileData.id}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Progress Bar */}
-        <div className="mb-8">
+        <div className="mb-8 bg-white rounded-xl p-4 shadow-xl">
           <div className="flex justify-between mb-2">
             {[1, 2, 3, 4, 5].map((step) => (
               <div
                 key={step}
                 className={`w-1/5 h-2 ${
-                  step <= currentStep ? 'bg-blue-600' : 'bg-gray-300'
+                  step <= currentStep ? 'bg-[#27465C]' : 'bg-gray-300'
                 } ${step === 1 ? 'rounded-l' : ''} ${step === 5 ? 'rounded-r' : ''}`}
               />
             ))}
           </div>
-          <p className="text-sm text-gray-600 text-center">
+          <p className="text-sm text-gray-600 text-center font-medium">
             Step {currentStep} of {totalSteps}
           </p>
         </div>
 
         {/* Error Message */}
         {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded text-red-700">
-            {error}
+          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-start">
+            <span className="mr-2">❌</span>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Success Message */}
+        {successMessage && (
+          <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700 flex items-start">
+            <span className="mr-2">✅</span>
+            <span>{successMessage}</span>
           </div>
         )}
 
         {/* Step Content */}
-        <div className="bg-white p-8 rounded-lg shadow">
+        <div className="bg-white p-8 rounded-2xl shadow-xl">
           {renderStepContent()}
 
           {/* Navigation Buttons */}
@@ -745,7 +816,7 @@ const SpeakerProfileSetup = () => {
             <button
               onClick={handleBack}
               disabled={currentStep === 1}
-              className="px-6 py-2 border rounded hover:bg-gray-50 disabled:opacity-50"
+              className="px-6 py-2 border-2 border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 font-medium transition-colors"
             >
               Back
             </button>
@@ -754,7 +825,7 @@ const SpeakerProfileSetup = () => {
               <button
                 onClick={handleNext}
                 disabled={loading}
-                className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                className="px-6 py-2 bg-[#27465C] text-white rounded-lg hover:bg-[#1e3a4a] disabled:bg-gray-400 font-medium transition-colors"
               >
                 {loading ? 'Saving...' : 'Save & Continue'}
               </button>

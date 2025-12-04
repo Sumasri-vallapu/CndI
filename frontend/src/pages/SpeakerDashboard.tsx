@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import {
   User,
@@ -22,43 +22,30 @@ import {
   Eye,
   BarChart3
 } from 'lucide-react';
+import { ENDPOINTS } from '../utils/api';
+import apiClient from '../api/client';
 
 interface EventRequest {
-  id: string;
-  hostName: string;
-  hostCompany: string;
-  eventTitle: string;
-  eventDate: string;
-  eventTime: string;
-  eventType: 'keynote' | 'panel' | 'workshop' | 'fireside' | 'other';
-  duration: string;
+  id: number;
+  title: string;
+  event_date: string;
+  duration_minutes: number;
   location: string;
-  audienceSize: string;
-  compensation: string;
-  status: 'pending' | 'accepted' | 'declined' | 'negotiating';
-  receivedDate: string;
-  message: string;
+  audience_size: number;
+  status: string;
+  created_at: string;
+  organizer_name: string;
+  event_type: string;
+  requested_price: number | null;
 }
 
 interface DashboardStats {
-  totalRequests: number;
-  pendingRequests: number;
-  acceptedRequests: number;
-  upcomingEvents: number;
-  completedEvents: number;
-  totalEarnings: number;
-  averageRating: number;
-  responseRate: number;
-  monthlyGrowth: number;
-}
-
-interface ActivityItem {
-  id: number;
-  type: 'request' | 'accepted' | 'completed' | 'payment';
-  title: string;
-  description: string;
-  time: string;
-  icon: 'message' | 'check' | 'star' | 'dollar';
+  total_requests: number;
+  pending_requests: number;
+  accepted_requests: number;
+  upcoming_events: number;
+  completed_events: number;
+  average_rating: number;
 }
 
 export default function SpeakerDashboard() {
@@ -70,55 +57,35 @@ export default function SpeakerDashboard() {
   const [speakerName, setSpeakerName] = useState('');
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  const [stats] = useState<DashboardStats>({
-    totalRequests: 47,
-    pendingRequests: 5,
-    acceptedRequests: 3,
-    upcomingEvents: 3,
-    completedEvents: 28,
-    totalEarnings: 85000,
-    averageRating: 4.9,
-    responseRate: 92,
-    monthlyGrowth: 18.5
+  const [stats, setStats] = useState<DashboardStats>({
+    total_requests: 0,
+    pending_requests: 0,
+    accepted_requests: 0,
+    upcoming_events: 0,
+    completed_events: 0,
+    average_rating: 0
   });
 
-  const [activityFeed] = useState<ActivityItem[]>([
-    {
-      id: 1,
-      type: 'request',
-      title: 'New speaking request',
-      description: 'AI Revolution Summit invited you',
-      time: '10 minutes ago',
-      icon: 'message'
-    },
-    {
-      id: 2,
-      type: 'accepted',
-      title: 'Request accepted',
-      description: 'You accepted Future of Work Workshop',
-      time: '2 hours ago',
-      icon: 'check'
-    },
-    {
-      id: 3,
-      type: 'completed',
-      title: 'Event completed',
-      description: 'Tech Trends Panel finished with 5-star rating',
-      time: '1 day ago',
-      icon: 'star'
-    },
-    {
-      id: 4,
-      type: 'payment',
-      title: 'Payment received',
-      description: '$3,500 from Corporate Learning Hub',
-      time: '2 days ago',
-      icon: 'dollar'
-    }
-  ]);
-
-  // Mock data - replace with actual API calls
   useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        const response = await apiClient.get(ENDPOINTS.SPEAKER_DASHBOARD);
+
+        const { stats, recent_requests, profile } = response.data;
+        setStats(stats);
+        setRequests(recent_requests);
+        setSpeakerName(`${profile.user.first_name} ${profile.user.last_name}`.trim() || 'Speaker');
+
+      } catch (error: any) {
+        console.error('Error fetching dashboard data:', error);
+        // API client interceptor will handle 401 redirects
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+
     // Get speaker name from localStorage
     const userData = localStorage.getItem('user');
     if (userData) {
@@ -134,65 +101,8 @@ export default function SpeakerDashboard() {
     };
 
     document.addEventListener('mousedown', handleClickOutside);
-
-    const mockRequests: EventRequest[] = [
-      {
-        id: '1',
-        hostName: 'John Smith',
-        hostCompany: 'Tech Conference 2025',
-        eventTitle: 'AI Revolution Summit',
-        eventDate: '2025-03-15',
-        eventTime: '10:00 AM',
-        eventType: 'keynote',
-        duration: '45 minutes',
-        location: 'San Francisco Convention Center',
-        audienceSize: '500-1000',
-        compensation: '$8,000',
-        status: 'pending',
-        receivedDate: '2025-01-08',
-        message: 'We would love to have you as our keynote speaker for our annual AI Summit. Your expertise in machine learning would be perfect for our audience of tech leaders.'
-      },
-      {
-        id: '2',
-        hostName: 'Sarah Johnson',
-        hostCompany: 'Corporate Learning Hub',
-        eventTitle: 'Future of Work Workshop',
-        eventDate: '2025-02-28',
-        eventTime: '2:00 PM',
-        eventType: 'workshop',
-        duration: '2 hours',
-        location: 'Virtual Event',
-        audienceSize: '50-100',
-        compensation: '$3,500',
-        status: 'accepted',
-        receivedDate: '2025-01-05',
-        message: 'Looking for an expert to conduct a hands-on workshop on AI implementation in the workplace.'
-      },
-      {
-        id: '3',
-        hostName: 'Mike Chen',
-        hostCompany: 'StartupWeek',
-        eventTitle: 'Panel Discussion: Tech Trends',
-        eventDate: '2025-04-10',
-        eventTime: '3:30 PM',
-        eventType: 'panel',
-        duration: '90 minutes',
-        location: 'Innovation District, Boston',
-        audienceSize: '200-300',
-        compensation: '$2,500',
-        status: 'negotiating',
-        receivedDate: '2025-01-06',
-        message: 'Would you be interested in joining a panel of tech leaders to discuss emerging trends in AI and machine learning?'
-      }
-    ];
-
-    setTimeout(() => {
-      setRequests(mockRequests);
-      setLoading(false);
-    }, 500);
-
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [navigate]);
 
   const handleLogout = () => {
     localStorage.removeItem('access_token');
@@ -202,12 +112,9 @@ export default function SpeakerDashboard() {
     navigate('/speaker-login');
   };
 
-  const handleRequestAction = (requestId: string, action: 'accept' | 'decline' | 'negotiate') => {
-    setRequests(prev => prev.map(req =>
-      req.id === requestId
-        ? { ...req, status: action === 'accept' ? 'accepted' : action === 'decline' ? 'declined' : 'negotiating' }
-        : req
-    ));
+  const handleRequestAction = (requestId: number, action: 'accept' | 'decline' | 'negotiate') => {
+    // Navigate to request detail page for actions
+    navigate(`/speaker/requests/${requestId}`);
   };
 
   const getStatusColor = (status: string) => {
@@ -215,7 +122,7 @@ export default function SpeakerDashboard() {
       case 'pending': return 'bg-yellow-500/20 text-yellow-700 border-yellow-500/30';
       case 'accepted': return 'bg-green-500/20 text-green-700 border-green-500/30';
       case 'declined': return 'bg-red-500/20 text-red-700 border-red-500/30';
-      case 'negotiating': return 'bg-blue-500/20 text-blue-700 border-blue-500/30';
+      case 'confirmed': return 'bg-blue-500/20 text-blue-700 border-blue-500/30';
       default: return 'bg-gray-500/20 text-gray-700 border-gray-500/30';
     }
   };
@@ -225,7 +132,7 @@ export default function SpeakerDashboard() {
       case 'keynote': return 'bg-purple-100 text-purple-700';
       case 'panel': return 'bg-blue-100 text-blue-700';
       case 'workshop': return 'bg-green-100 text-green-700';
-      case 'fireside': return 'bg-orange-100 text-orange-700';
+      case 'conference': return 'bg-orange-100 text-orange-700';
       default: return 'bg-gray-100 text-gray-700';
     }
   };
@@ -253,102 +160,120 @@ export default function SpeakerDashboard() {
               </div>
             </div>
             <div className="p-4">
-              {requests.slice(0, 3).map((request) => (
-                <div key={request.id} className="bg-gray-50 rounded-lg p-4 mb-3 hover:bg-gray-100 transition-all group">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <h4 className="text-sm font-black text-gray-900 group-hover:text-[#27465C] transition-colors">
-                          {request.eventTitle}
-                        </h4>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${getStatusColor(request.status)}`}>
-                          {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-600 mb-1.5">{request.hostCompany} • {request.hostName}</p>
-                      <div className="flex flex-wrap gap-2 text-xs text-gray-500">
-                        <div className="flex items-center space-x-1">
-                          <Calendar className="w-3 h-3" />
-                          <span>{request.eventDate}</span>
+              {loading ? (
+                <div className="text-center py-8 text-gray-500">Loading requests...</div>
+              ) : requests.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">No recent requests</div>
+              ) : (
+                requests.slice(0, 3).map((request) => (
+                  <div key={request.id} className="bg-gray-50 rounded-lg p-4 mb-3 hover:bg-gray-100 transition-all group">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <h4 className="text-sm font-black text-gray-900 group-hover:text-[#27465C] transition-colors">
+                            {request.title}
+                          </h4>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold border ${getStatusColor(request.status)}`}>
+                            {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                          </span>
                         </div>
-                        <div className="flex items-center space-x-1">
-                          <Clock className="w-3 h-3" />
-                          <span>{request.duration}</span>
+                        <p className="text-xs text-gray-600 mb-1.5">{request.organizer_name}</p>
+                        <div className="flex flex-wrap gap-2 text-xs text-gray-500">
+                          <div className="flex items-center space-x-1">
+                            <Calendar className="w-3 h-3" />
+                            <span>{new Date(request.event_date).toLocaleDateString()}</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <Clock className="w-3 h-3" />
+                            <span>{request.duration_minutes} min</span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full ${getEventTypeColor(request.event_type)}`}>
+                            {request.event_type}
+                          </span>
                         </div>
-                        <span className={`px-2 py-0.5 rounded-full ${getEventTypeColor(request.eventType)}`}>
-                          {request.eventType}
-                        </span>
                       </div>
                     </div>
+                    {request.status === 'pending' && (
+                      <div className="flex space-x-2 mt-2">
+                        <button
+                          onClick={() => handleRequestAction(request.id, 'accept')}
+                          className="flex-1 bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs flex items-center justify-center space-x-1"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          <span>Accept</span>
+                        </button>
+                        <button
+                          onClick={() => handleRequestAction(request.id, 'negotiate')}
+                          className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs flex items-center justify-center space-x-1"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Discuss</span>
+                        </button>
+                        <button
+                          onClick={() => handleRequestAction(request.id, 'decline')}
+                          className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {request.status === 'pending' && (
-                    <div className="flex space-x-2 mt-2">
-                      <button
-                        onClick={() => handleRequestAction(request.id, 'accept')}
-                        className="flex-1 bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs flex items-center justify-center space-x-1"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        <span>Accept</span>
-                      </button>
-                      <button
-                        onClick={() => handleRequestAction(request.id, 'negotiate')}
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs flex items-center justify-center space-x-1"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Discuss</span>
-                      </button>
-                      <button
-                        onClick={() => handleRequestAction(request.id, 'decline')}
-                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors text-xs"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
 
-        {/* Activity Feed */}
+        {/* Quick Actions */}
         <div className="lg:col-span-1">
           <div className="bg-white rounded-xl shadow-xl overflow-hidden sticky top-4 border border-gray-200">
             <div className="px-4 py-3 bg-gradient-to-r from-[#27465C] to-[#1e3a4a]">
-              <h3 className="text-lg font-black text-white mb-0.5">Recent Activity</h3>
-              <p className="text-white/80 text-xs">Your recent updates</p>
+              <h3 className="text-lg font-black text-white mb-0.5">Quick Actions</h3>
+              <p className="text-white/80 text-xs">Manage your profile</p>
             </div>
-            <div className="p-3 max-h-[500px] overflow-y-auto">
-              <div className="space-y-3">
-                {activityFeed.map((activity) => (
-                  <div key={activity.id} className="flex items-start space-x-2 group">
-                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm ${
-                      activity.icon === 'message' ? 'bg-yellow-100' :
-                      activity.icon === 'check' ? 'bg-green-100' :
-                      activity.icon === 'star' ? 'bg-purple-100' :
-                      'bg-blue-100'
-                    }`}>
-                      {activity.icon === 'message' && <MessageSquare className="w-4 h-4 text-yellow-600" />}
-                      {activity.icon === 'check' && <CheckCircle className="w-4 h-4 text-green-600" />}
-                      {activity.icon === 'star' && <Star className="w-4 h-4 text-purple-600 fill-purple-600" />}
-                      {activity.icon === 'dollar' && <DollarSign className="w-4 h-4 text-blue-600" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-gray-900 group-hover:text-[#27465C] transition-colors">
-                        {activity.title}
-                      </p>
-                      <p className="text-xs text-gray-600 mt-0.5">{activity.description}</p>
-                      <p className="text-xs text-gray-400 mt-0.5 flex items-center space-x-1">
-                        <Clock className="w-2.5 h-2.5" />
-                        <span>{activity.time}</span>
-                      </p>
-                    </div>
+            <div className="p-4 space-y-3">
+              <Link
+                to="/speaker/profile-setup"
+                className="flex items-center justify-between p-3 bg-gradient-to-r from-[#27465C] to-[#1e3a4a] hover:from-[#1e3a4a] hover:to-[#27465C] text-white rounded-lg transition-all shadow-md hover:shadow-lg"
+              >
+                <div className="flex items-center space-x-2">
+                  <User className="w-5 h-5" />
+                  <span className="font-bold">Edit Profile</span>
+                </div>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                to={`/speaker/calendar/${JSON.parse(localStorage.getItem('user') || '{}').id || ''}`}
+                className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-lg transition-all"
+              >
+                <div className="flex items-center space-x-2">
+                  <Calendar className="w-5 h-5" />
+                  <span className="font-bold">Manage Calendar</span>
+                </div>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                to="/speaker/messages"
+                className="flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100 text-gray-900 rounded-lg transition-all"
+              >
+                <div className="flex items-center space-x-2">
+                  <MessageSquare className="w-5 h-5" />
+                  <span className="font-bold">Messages</span>
+                </div>
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+
+              <div className="pt-3 border-t border-gray-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-gray-600">Average Rating</span>
+                  <div className="flex items-center space-x-1">
+                    <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                    <span className="text-sm font-bold text-gray-900">{stats.average_rating.toFixed(1)}</span>
                   </div>
-                ))}
+                </div>
               </div>
-              <button className="w-full mt-3 py-1.5 text-xs font-medium text-[#27465C] hover:bg-gray-50 rounded-lg transition-colors">
-                View All Activity
-              </button>
             </div>
           </div>
         </div>
@@ -357,29 +282,18 @@ export default function SpeakerDashboard() {
   );
 
   const renderRequests = () => (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-black text-white">Speaking Requests</h2>
-          <p className="text-white/80 mt-1">Manage all your speaking opportunities</p>
-        </div>
-        <div className="text-white/90 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl border border-white/20">
-          <span className="font-bold text-xl">{requests.filter(r => r.status === 'pending').length}</span>
-          <span className="text-sm ml-2">pending</span>
-        </div>
-      </div>
-
+    <div className="space-y-4">
       {loading ? (
-        <div className="text-center py-12 bg-white/10 backdrop-blur-sm rounded-2xl">
-          <div className="text-white text-lg">Loading requests...</div>
+        <div className="text-center py-12 bg-white rounded-2xl">
+          <div className="text-gray-500 text-lg">Loading requests...</div>
         </div>
       ) : requests.length === 0 ? (
-        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 border border-white/20 text-center">
-          <div className="w-20 h-20 mx-auto mb-6 bg-white/20 rounded-full flex items-center justify-center">
-            <MessageSquare className="w-10 h-10 text-white" />
+        <div className="bg-white rounded-2xl p-12 border border-gray-200 text-center">
+          <div className="w-20 h-20 mx-auto mb-6 bg-gray-100 rounded-full flex items-center justify-center">
+            <MessageSquare className="w-10 h-10 text-gray-400" />
           </div>
-          <h3 className="text-2xl font-black text-white mb-3">No requests yet</h3>
-          <p className="text-white/80 text-lg">Speaking requests from event organizers will appear here.</p>
+          <h3 className="text-2xl font-black text-gray-900 mb-3">No requests yet</h3>
+          <p className="text-gray-600">Speaking requests from event organizers will appear here.</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -390,17 +304,17 @@ export default function SpeakerDashboard() {
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex-1">
                       <div className="flex items-center space-x-3 mb-3">
-                        <h3 className="text-2xl font-black text-gray-900">{request.eventTitle}</h3>
+                        <h3 className="text-2xl font-black text-gray-900">{request.title}</h3>
                         <span className={`inline-flex items-center px-3 py-1 rounded-full border text-sm font-bold ${getStatusColor(request.status)}`}>
                           {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                         </span>
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-bold ${getEventTypeColor(request.eventType)}`}>
-                          {request.eventType.charAt(0).toUpperCase() + request.eventType.slice(1)}
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-bold ${getEventTypeColor(request.event_type)}`}>
+                          {request.event_type.charAt(0).toUpperCase() + request.event_type.slice(1)}
                         </span>
                       </div>
                       <p className="text-gray-700 font-medium mb-3 flex items-center space-x-2">
                         <User className="w-4 h-4 text-gray-400" />
-                        <span>{request.hostCompany} • {request.hostName}</span>
+                        <span>{request.organizer_name}</span>
                       </p>
                     </div>
                   </div>
@@ -409,17 +323,16 @@ export default function SpeakerDashboard() {
                     <div>
                       <div className="flex items-center space-x-2 text-gray-600 mb-1">
                         <Calendar className="w-4 h-4" />
-                        <span className="text-xs font-medium">Date & Time</span>
+                        <span className="text-xs font-medium">Event Date</span>
                       </div>
-                      <p className="text-sm font-bold text-gray-900">{request.eventDate}</p>
-                      <p className="text-xs text-gray-600">{request.eventTime}</p>
+                      <p className="text-sm font-bold text-gray-900">{new Date(request.event_date).toLocaleDateString()}</p>
                     </div>
                     <div>
                       <div className="flex items-center space-x-2 text-gray-600 mb-1">
                         <Clock className="w-4 h-4" />
                         <span className="text-xs font-medium">Duration</span>
                       </div>
-                      <p className="text-sm font-bold text-gray-900">{request.duration}</p>
+                      <p className="text-sm font-bold text-gray-900">{request.duration_minutes} min</p>
                     </div>
                     <div>
                       <div className="flex items-center space-x-2 text-gray-600 mb-1">
@@ -433,19 +346,17 @@ export default function SpeakerDashboard() {
                         <Users className="w-4 h-4" />
                         <span className="text-xs font-medium">Audience</span>
                       </div>
-                      <p className="text-sm font-bold text-gray-900">{request.audienceSize}</p>
+                      <p className="text-sm font-bold text-gray-900">{request.audience_size}</p>
                     </div>
-                  </div>
-
-                  <div className="mb-5 bg-blue-50 border-l-4 border-blue-500 rounded-r-xl p-4">
-                    <p className="text-sm text-gray-700 italic">"{request.message}"</p>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <DollarSign className="w-5 h-5 text-green-600" />
-                      <span className="text-2xl font-black text-green-600">{request.compensation}</span>
-                    </div>
+                    {request.requested_price && (
+                      <div className="flex items-center space-x-2">
+                        <DollarSign className="w-5 h-5 text-green-600" />
+                        <span className="text-2xl font-black text-green-600">₹{request.requested_price.toLocaleString()}</span>
+                      </div>
+                    )}
 
                     {request.status === 'pending' && (
                       <div className="flex space-x-3">
@@ -484,20 +395,6 @@ export default function SpeakerDashboard() {
 
   const renderCalendar = () => (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-3xl font-black text-white">My Calendar</h2>
-          <p className="text-white/80 mt-1">View and manage your speaking schedule</p>
-        </div>
-        <button
-          onClick={() => navigate('/host/availability')}
-          className="bg-white text-black px-6 py-3 rounded-xl font-bold hover:bg-gray-100 transition-all shadow-lg transform hover:-translate-y-0.5"
-        >
-          Manage Availability
-        </button>
-      </div>
-
-      {/* Upcoming Events */}
       <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
         <div className="px-6 py-4 bg-gradient-to-r from-[#27465C] to-[#1e3a4a]">
           <h3 className="text-xl font-black text-white mb-1">Upcoming Events</h3>
@@ -505,40 +402,41 @@ export default function SpeakerDashboard() {
         </div>
         <div className="p-6">
           <div className="space-y-4">
-            {requests.filter(r => r.status === 'accepted').map(event => (
-              <div key={event.id} className="bg-gradient-to-r from-green-50 to-blue-50 rounded-xl p-5 border-l-4 border-green-500 hover:shadow-md transition-all group">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <h4 className="text-xl font-black text-gray-900 mb-2 group-hover:text-[#27465C] transition-colors">
-                      {event.eventTitle}
-                    </h4>
-                    <div className="flex flex-wrap gap-4 text-sm text-gray-600">
-                      <div className="flex items-center space-x-2">
-                        <Calendar className="w-4 h-4" />
-                        <span className="font-medium">{event.eventDate}</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Clock className="w-4 h-4" />
-                        <span>{event.eventTime} • {event.duration}</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <MapPin className="w-4 h-4" />
-                        <span>{event.location}</span>
+            {requests.filter(r => r.status === 'accepted' || r.status === 'confirmed').length === 0 ? (
+              <div className="text-center py-8 text-gray-500">No upcoming events</div>
+            ) : (
+              requests.filter(r => r.status === 'accepted' || r.status === 'confirmed').map(event => (
+                <div key={event.id} className="bg-gradient-to-r from-green-50 to-blue-50 rounded-xl p-5 border-l-4 border-green-500 hover:shadow-md transition-all group">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h4 className="text-xl font-black text-gray-900 mb-2 group-hover:text-[#27465C] transition-colors">
+                        {event.title}
+                      </h4>
+                      <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+                        <div className="flex items-center space-x-2">
+                          <Calendar className="w-4 h-4" />
+                          <span className="font-medium">{new Date(event.event_date).toLocaleDateString()}</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Clock className="w-4 h-4" />
+                          <span>{event.duration_minutes} min</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <MapPin className="w-4 h-4" />
+                          <span>{event.location}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center space-x-3">
-                    <div className="text-right mr-4">
-                      <p className="text-sm text-gray-600">Compensation</p>
-                      <p className="text-xl font-black text-green-600">{event.compensation}</p>
-                    </div>
-                    <button className="p-3 hover:bg-gray-100 rounded-lg transition-colors">
-                      <Eye className="w-5 h-5 text-gray-600" />
-                    </button>
+                    {event.requested_price && (
+                      <div className="text-right">
+                        <p className="text-sm text-gray-600">Compensation</p>
+                        <p className="text-xl font-black text-green-600">₹{event.requested_price.toLocaleString()}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -550,10 +448,10 @@ export default function SpeakerDashboard() {
       {/* Navigation */}
       <nav className="w-full py-6 px-4 md:px-8 border-b border-white/10 bg-white/5 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="cursor-pointer" onClick={() => navigate('/')}>
+          <Link to="/" className="cursor-pointer">
             <div className="text-white text-3xl font-black">C&I</div>
             <div className="text-white/80 text-sm">Connect and Inspire</div>
-          </div>
+          </Link>
           <div className="flex items-center gap-4">
             {/* Profile Dropdown */}
             <div className="relative" ref={profileMenuRef}>
@@ -581,7 +479,7 @@ export default function SpeakerDashboard() {
                   <button
                     onClick={() => {
                       setShowProfileMenu(false);
-                      setActiveTab('overview');
+                      navigate('/speaker/profile-setup');
                     }}
                     className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2 font-medium"
                   >
@@ -635,7 +533,7 @@ export default function SpeakerDashboard() {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Pending Requests</h3>
             </div>
-            <p className="text-xl font-black text-[#27465C] text-center">{stats.pendingRequests}</p>
+            <p className="text-xl font-black text-[#27465C] text-center">{stats.pending_requests}</p>
           </div>
 
           {/* Upcoming Events Card */}
@@ -646,7 +544,7 @@ export default function SpeakerDashboard() {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Upcoming Events</h3>
             </div>
-            <p className="text-xl font-black text-[#27465C] text-center">{stats.upcomingEvents}</p>
+            <p className="text-xl font-black text-[#27465C] text-center">{stats.upcoming_events}</p>
           </div>
 
           {/* Completed Events Card */}
@@ -657,18 +555,18 @@ export default function SpeakerDashboard() {
               </div>
               <h3 className="text-xs font-bold text-gray-700">Completed Events</h3>
             </div>
-            <p className="text-xl font-black text-[#27465C] text-center">{stats.completedEvents}</p>
+            <p className="text-xl font-black text-[#27465C] text-center">{stats.completed_events}</p>
           </div>
 
-          {/* Total Earnings Card */}
+          {/* Rating Card */}
           <div className="bg-white rounded-lg p-2.5 shadow-md hover:shadow-lg transition-all duration-300 border border-gray-200">
             <div className="flex items-center space-x-2 mb-1.5">
               <div className="p-1 bg-[#27465C] rounded">
-                <DollarSign className="w-3.5 h-3.5 text-white" />
+                <Star className="w-3.5 h-3.5 text-white fill-white" />
               </div>
-              <h3 className="text-xs font-bold text-gray-700">Total Earnings</h3>
+              <h3 className="text-xs font-bold text-gray-700">Rating</h3>
             </div>
-            <p className="text-xl font-black text-[#27465C] text-center">${stats.totalEarnings.toLocaleString()}</p>
+            <p className="text-xl font-black text-[#27465C] text-center">{stats.average_rating.toFixed(1)}</p>
           </div>
         </div>
 
@@ -676,13 +574,13 @@ export default function SpeakerDashboard() {
         <div className="mb-4">
           <div className="flex space-x-1 bg-white/10 backdrop-blur-sm rounded-xl p-1 border border-white/20">
             {[
-              { key: 'overview', label: 'Overview', icon: <Activity className="w-4 h-4" /> },
-              { key: 'requests', label: 'Requests', icon: <MessageSquare className="w-4 h-4" /> },
-              { key: 'calendar', label: 'Calendar', icon: <Calendar className="w-4 h-4" /> }
+              { key: 'overview', label: 'Overview', icon: <Activity className="w-4 h-4" />, action: () => setActiveTab('overview') },
+              { key: 'requests', label: 'Requests', icon: <MessageSquare className="w-4 h-4" />, action: () => setActiveTab('requests') },
+              { key: 'calendar', label: 'Calendar', icon: <Calendar className="w-4 h-4" />, action: () => navigate(`/speaker/calendar/${JSON.parse(localStorage.getItem('user') || '{}').id || ''}`) }
             ].map((tab) => (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key as any)}
+                onClick={tab.action}
                 className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg font-bold transition-all duration-300 text-sm ${
                   activeTab === tab.key
                     ? 'bg-white text-black shadow-lg'
@@ -699,7 +597,6 @@ export default function SpeakerDashboard() {
         {/* Tab Content */}
         {activeTab === 'overview' && renderOverview()}
         {activeTab === 'requests' && renderRequests()}
-        {activeTab === 'calendar' && renderCalendar()}
       </div>
     </div>
   );

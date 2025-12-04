@@ -45,7 +45,7 @@ const PaymentFlow: React.FC = () => {
   const amount = searchParams.get('amount');
   
   const [event, setEvent] = useState<Event | null>(null);
-  const [currentStep, setCurrentStep] = useState<'method' | 'details' | 'confirm' | 'processing' | 'success'>('method');
+  const [currentStep, setCurrentStep] = useState<'confirm' | 'processing' | 'success'>('confirm');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [paymentDetails, setPaymentDetails] = useState({
     cardNumber: '',
@@ -59,6 +59,7 @@ const PaymentFlow: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const paymentMethods: PaymentMethod[] = [
     { id: 'card', type: 'card', name: 'Credit/Debit Card', icon: '💳' },
@@ -68,30 +69,45 @@ const PaymentFlow: React.FC = () => {
   ];
 
   useEffect(() => {
-    // Mock event data - replace with API call
-    setTimeout(() => {
-      setEvent({
-        id: 1,
-        title: "AI in Healthcare: Future Perspectives",
-        description: "A comprehensive discussion on how artificial intelligence is transforming healthcare delivery.",
-        speaker_name: "Dr. Sarah Johnson",
-        organizer_name: "Tech Summit 2024",
-        event_date: "2024-09-15T14:00:00Z",
-        duration_minutes: 45,
-        location: "San Francisco Convention Center",
-        audience_size: 500,
-        budget_min: 5000,
-        budget_max: 7500,
-        status: "accepted"
-      });
-      setLoading(false);
-    }, 1000);
+    const fetchEvent = async () => {
+      if (!eventId) {
+        setError('No event ID provided');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        const token = localStorage.getItem('access_token');
+        const response = await fetch(`${ENDPOINTS.EVENTS}${eventId}/`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch event details');
+        }
+
+        const data = await response.json();
+        setEvent(data);
+        setError(null);
+      } catch (err: any) {
+        console.error('Error fetching event:', err);
+        setError(err.message || 'Failed to load event details');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEvent();
   }, [eventId]);
 
   const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: 'USD'
+      currency: 'INR',
+      maximumFractionDigits: 0
     }).format(value);
   };
 
@@ -129,28 +145,123 @@ const PaymentFlow: React.FC = () => {
   };
 
   const processPayment = async () => {
+    if (!event) return;
+
     setCurrentStep('processing');
     setProcessing(true);
-    
-    // Simulate payment processing
-    setTimeout(() => {
+
+    try {
+      const token = localStorage.getItem('access_token');
+
+      // Step 1: Create Razorpay order
+      const orderResponse = await fetch(ENDPOINTS.CREATE_RAZORPAY_ORDER, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          event_id: event.id
+        })
+      });
+
+      if (!orderResponse.ok) {
+        const errorData = await orderResponse.json();
+        throw new Error(errorData.error || 'Failed to create payment order');
+      }
+
+      const orderData = await orderResponse.json();
+
+      // Step 2: Initialize Razorpay checkout
+      const options = {
+        key: orderData.razorpay_key_id,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: 'Connect & Inspire',
+        description: `Payment for ${event.title}`,
+        order_id: orderData.order_id,
+        handler: async function (response: any) {
+          // Step 3: Verify payment on backend
+          try {
+            const verifyResponse = await fetch(ENDPOINTS.VERIFY_RAZORPAY_PAYMENT, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                payment_id: orderData.payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              })
+            });
+
+            if (!verifyResponse.ok) {
+              throw new Error('Payment verification failed');
+            }
+
+            // Payment successful!
+            setProcessing(false);
+            setCurrentStep('success');
+          } catch (verifyError: any) {
+            console.error('Verification error:', verifyError);
+            setError(verifyError.message || 'Payment verification failed');
+            setProcessing(false);
+            setCurrentStep('confirm');
+          }
+        },
+        prefill: {
+          name: event.organizer_name,
+          email: event.organizer_email,
+          contact: event.organizer_phone || ''
+        },
+        theme: {
+          color: '#27465C'
+        },
+        modal: {
+          ondismiss: function() {
+            setProcessing(false);
+            setCurrentStep('confirm');
+            setError('Payment cancelled');
+          }
+        }
+      };
+
+      // Open Razorpay checkout
+      const razorpay = new (window as any).Razorpay(options);
+      razorpay.open();
+
+    } catch (error: any) {
+      console.error('Payment error:', error);
+      setError(error.message || 'Payment failed. Please try again.');
       setProcessing(false);
-      setCurrentStep('success');
-    }, 3000);
+      setCurrentStep('confirm');
+    }
   };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[#27465C] flex items-center justify-center">
-        <div className="text-white text-lg">Loading payment details...</div>
+        <Loader2 className="w-12 h-12 text-white animate-spin" />
+        <div className="text-white text-lg ml-4">Loading payment details...</div>
       </div>
     );
   }
 
-  if (!event) {
+  if (error || !event) {
     return (
       <div className="min-h-screen bg-[#27465C] flex items-center justify-center">
-        <div className="text-white text-lg">Event not found</div>
+        <div className="text-center">
+          <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
+          <div className="text-white text-lg mb-4">{error || 'Event not found'}</div>
+          <button
+            onClick={() => navigate('/host/booking-requests')}
+            className="bg-white text-black px-6 py-2 rounded-lg hover:bg-gray-100"
+          >
+            Back to Booking Requests
+          </button>
+        </div>
       </div>
     );
   }
@@ -176,40 +287,6 @@ const PaymentFlow: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {currentStep !== 'success' && (
           <>
-            {/* Progress Steps */}
-            <div className="mb-8">
-              <div className="flex items-center justify-center space-x-4">
-                {['method', 'details', 'confirm'].map((step, index) => (
-                  <div key={step} className="flex items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                      currentStep === step 
-                        ? 'bg-[#27465C] text-white' 
-                        : ['method', 'details', 'confirm'].indexOf(currentStep) > index
-                        ? 'bg-green-500 text-white'
-                        : 'bg-gray-300 text-gray-600'
-                    }`}>
-                      {['method', 'details', 'confirm'].indexOf(currentStep) > index ? (
-                        <CheckCircle className="w-5 h-5" />
-                      ) : (
-                        index + 1
-                      )}
-                    </div>
-                    {index < 2 && (
-                      <div className={`w-16 h-1 mx-2 ${
-                        ['method', 'details', 'confirm'].indexOf(currentStep) > index 
-                          ? 'bg-green-500' 
-                          : 'bg-gray-300'
-                      }`}></div>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <div className="flex justify-center space-x-16 mt-2">
-                <span className="text-xs text-white">Payment Method</span>
-                <span className="text-xs text-white">Details</span>
-                <span className="text-xs text-white">Confirm</span>
-              </div>
-            </div>
 
             {/* Event Summary Card */}
             <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
@@ -263,8 +340,8 @@ const PaymentFlow: React.FC = () => {
           </>
         )}
 
-        {/* Payment Method Selection */}
-        {currentStep === 'method' && (
+        {/* Payment Method Selection - Skipped, using Razorpay directly */}
+        {false && currentStep === 'method' && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="text-xl font-black text-black mb-6">Choose Payment Method</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -306,8 +383,8 @@ const PaymentFlow: React.FC = () => {
           </div>
         )}
 
-        {/* Payment Details Form */}
-        {currentStep === 'details' && (
+        {/* Payment Details Form - Skipped, using Razorpay directly */}
+        {false && currentStep === 'details' && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="text-xl font-black text-black mb-6">Payment Details</h2>
             
@@ -412,18 +489,16 @@ const PaymentFlow: React.FC = () => {
         {currentStep === 'confirm' && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="text-xl font-black text-black mb-6">Confirm Payment</h2>
-            
+
             <div className="space-y-6">
-              <div className="border rounded-lg p-4">
-                <h3 className="font-medium text-black mb-2">Payment Method</h3>
+              <div className="border rounded-lg p-4 bg-blue-50">
+                <h3 className="font-medium text-black mb-2 flex items-center">
+                  <CreditCard className="w-5 h-5 mr-2" />
+                  Payment Method
+                </h3>
                 <div className="flex items-center">
-                  <span className="text-xl mr-2">{selectedPaymentMethod?.icon}</span>
-                  <span>{selectedPaymentMethod?.name}</span>
-                  {selectedPaymentMethod?.type === 'card' && paymentDetails.cardNumber && (
-                    <span className="ml-2 text-gray-600">
-                      •••• •••• •••• {paymentDetails.cardNumber.slice(-4)}
-                    </span>
-                  )}
+                  <span className="text-lg font-medium">💳 Razorpay</span>
+                  <span className="ml-3 text-sm text-gray-600">(Card, UPI, Netbanking, Wallets)</span>
                 </div>
               </div>
 
@@ -458,27 +533,21 @@ const PaymentFlow: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-between">
-              <button
-                onClick={() => setCurrentStep('details')}
-                className="bg-gray-300 text-gray-700 font-medium py-2 px-6 rounded-lg hover:bg-gray-400 transition-colors"
-              >
-                Back
-              </button>
+            <div className="mt-6 flex justify-end">
               <button
                 onClick={processPayment}
                 disabled={processing}
-                className="bg-[#27465C] text-white font-medium py-2 px-6 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center"
+                className="bg-[#27465C] text-white font-bold py-3 px-8 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center text-lg"
               >
                 {processing ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                    Processing...
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                    Opening Razorpay...
                   </>
                 ) : (
                   <>
-                    <Lock className="w-4 h-4 mr-2" />
-                    Confirm Payment
+                    <Lock className="w-5 h-5 mr-2" />
+                    Pay with Razorpay
                   </>
                 )}
               </button>
