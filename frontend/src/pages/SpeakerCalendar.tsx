@@ -63,50 +63,69 @@ const SpeakerCalendar: React.FC = () => {
       setLoading(true);
       setError('');
 
-      // Fetch speaker dashboard data to get events
+      // Fetch speaker dashboard data to get events and speaker ID
       const dashboardResponse = await apiClient.get(ENDPOINTS.SPEAKER_DASHBOARD);
-      const { upcoming_events } = dashboardResponse.data;
+      const { upcoming_events, speaker } = dashboardResponse.data;
       setEvents(upcoming_events || []);
 
-      /*
-       * BACKEND TODO: Create availability endpoints
-       *
-       * 1. GET /api/speaker/availability/
-       *    - Returns array of availability slots for the speaker
-       *    - Response: { availability: [{ date: "2025-01-15", is_available: true, notes: "..." }, ...] }
-       *
-       * 2. The backend should:
-       *    - Create a SpeakerAvailability model with fields: speaker, date, is_available, notes
-       *    - Allow speakers to set their availability for specific dates
-       *    - Allow hosts to query speaker availability when booking
-       *    - Prevent double-booking by checking availability and confirmed events
-       *
-       * Once backend is ready, uncomment this code:
-       *
-       * const availabilityResponse = await apiClient.get(ENDPOINTS.SPEAKER_AVAILABILITY);
-       * const availabilityArray = availabilityResponse.data.availability || [];
-       * const availabilityMap = new Map<string, AvailabilitySlot>();
-       * availabilityArray.forEach(slot => {
-       *   availabilityMap.set(slot.date, slot);
-       * });
-       * setAvailability(availabilityMap);
-       */
+      // Fetch speaker's availability
+      try {
+        const today = new Date();
+        const endDate = new Date(today);
+        endDate.setDate(today.getDate() + 90); // Fetch next 90 days
 
-      // TEMPORARY: Initialize with default availability (all days available)
-      // This will be replaced with actual backend data once the endpoint exists
-      const availabilityMap = new Map<string, AvailabilitySlot>();
-      const today = new Date();
-      for (let i = 0; i < 90; i++) {
-        const date = new Date(today);
-        date.setDate(today.getDate() + i);
-        const dateString = date.toISOString().split('T')[0];
-        availabilityMap.set(dateString, {
-          date: dateString,
-          is_available: true,
-          notes: ''
+        const availabilityResponse = await apiClient.get(
+          ENDPOINTS.SPEAKER_AVAILABILITY_BY_ID(speaker.id),
+          {
+            params: {
+              start_date: today.toISOString().split('T')[0],
+              end_date: endDate.toISOString().split('T')[0]
+            }
+          }
+        );
+
+        const availabilityArray = availabilityResponse.data || [];
+        const availabilityMap = new Map<string, AvailabilitySlot>();
+
+        // Initialize all dates as available
+        for (let i = 0; i < 90; i++) {
+          const date = new Date(today);
+          date.setDate(today.getDate() + i);
+          const dateString = date.toISOString().split('T')[0];
+          availabilityMap.set(dateString, {
+            date: dateString,
+            is_available: true,
+            notes: ''
+          });
+        }
+
+        // Override with actual availability data from backend
+        availabilityArray.forEach((slot: any) => {
+          availabilityMap.set(slot.date, {
+            date: slot.date,
+            is_available: slot.is_available,
+            notes: slot.notes || ''
+          });
         });
+
+        setAvailability(availabilityMap);
+      } catch (availErr) {
+        console.error('Error fetching availability:', availErr);
+        // If availability fetch fails, initialize with default (all available)
+        const availabilityMap = new Map<string, AvailabilitySlot>();
+        const today = new Date();
+        for (let i = 0; i < 90; i++) {
+          const date = new Date(today);
+          date.setDate(today.getDate() + i);
+          const dateString = date.toISOString().split('T')[0];
+          availabilityMap.set(dateString, {
+            date: dateString,
+            is_available: true,
+            notes: ''
+          });
+        }
+        setAvailability(availabilityMap);
       }
-      setAvailability(availabilityMap);
     } catch (err: any) {
       console.error('Error fetching calendar data:', err);
       setError('Failed to load calendar data');
@@ -253,32 +272,16 @@ const SpeakerCalendar: React.FC = () => {
       // Convert Map to array for API
       const availabilityArray = Array.from(availability.values());
 
-      /*
-       * BACKEND TODO: Create save availability endpoint
-       *
-       * POST /api/speaker/availability/
-       * Request body: { availability: [{ date: "2025-01-15", is_available: true, notes: "..." }, ...] }
-       *
-       * The backend should:
-       * - Validate that the user is a speaker
-       * - Bulk create/update SpeakerAvailability records
-       * - Return success/error response
-       *
-       * Once backend is ready, uncomment this code:
-       *
-       * await apiClient.post(ENDPOINTS.SPEAKER_AVAILABILITY, { availability: availabilityArray });
-       */
-
-      // TEMPORARY: Simulate API call
-      // This will be replaced with actual backend integration
-      console.log('Availability to save:', availabilityArray);
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Send to backend
+      await apiClient.post(ENDPOINTS.BULK_UPDATE_AVAILABILITY, {
+        availability: availabilityArray
+      });
 
       setSuccessMessage('Availability saved successfully!');
       setTimeout(() => setSuccessMessage(''), 3000);
     } catch (err: any) {
       console.error('Error saving availability:', err);
-      setError('Failed to save availability. Please try again.');
+      setError(err.response?.data?.error || 'Failed to save availability. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -311,22 +314,22 @@ const SpeakerCalendar: React.FC = () => {
     const hasNotes = slot?.notes && slot.notes.length > 0;
     const inRange = isDateInRange(date);
 
-    let baseClass = "h-12 w-12 flex items-center justify-center text-sm rounded-lg cursor-pointer transition-all relative ";
+    let baseClass = "h-12 w-12 flex items-center justify-center text-sm rounded-md cursor-pointer transition-all relative font-medium ";
 
     if (isPast) {
       baseClass += "text-gray-400 cursor-not-allowed bg-gray-50 ";
     } else if (inRange && rangeMode) {
       // Highlight range selection
-      baseClass += "bg-purple-200 text-purple-900 font-bold ring-2 ring-purple-400 ";
+      baseClass += "bg-indigo-100 text-indigo-900 font-semibold ring-2 ring-indigo-500 ";
     } else if (isToday) {
-      baseClass += "ring-2 ring-white font-bold ";
-      baseClass += hasEventOnDate ? "bg-blue-500 text-white " : isAvailable ? "bg-green-600 text-white " : "bg-red-600 text-white ";
+      baseClass += "ring-2 ring-[#27465C] font-semibold ";
+      baseClass += hasEventOnDate ? "bg-blue-600 text-white " : isAvailable ? "bg-emerald-500 text-white " : "bg-slate-500 text-white ";
     } else if (hasEventOnDate) {
-      baseClass += "bg-blue-500 text-white font-medium shadow-md hover:shadow-lg ";
+      baseClass += "bg-blue-600 text-white font-medium shadow-sm hover:bg-blue-700 ";
     } else if (isAvailable) {
-      baseClass += "bg-green-100 text-green-800 hover:bg-green-200 ";
+      baseClass += "bg-emerald-50 text-emerald-700 border border-emerald-500/30 hover:bg-emerald-100 hover:border-emerald-500 ";
     } else {
-      baseClass += "bg-red-100 text-red-800 hover:bg-red-200 ";
+      baseClass += "bg-slate-100 text-slate-600 border border-slate-400/30 hover:bg-slate-200 hover:border-slate-400 ";
     }
 
     if (selectedDate === date && !isPast && !rangeMode) {
@@ -432,18 +435,18 @@ const SpeakerCalendar: React.FC = () => {
                 setRangeEnd('');
                 setSelectedDate('');
               }}
-              className={`px-4 py-2 rounded-lg font-bold transition-colors ${
+              className={`px-5 py-2.5 rounded-lg font-semibold transition-all border ${
                 rangeMode
-                  ? 'bg-white text-[#27465C] hover:bg-gray-100'
-                  : 'bg-purple-500 text-white hover:bg-purple-600'
+                  ? 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                  : 'bg-[#27465C] text-white border-[#27465C] hover:bg-[#1e3a4a]'
               }`}
             >
-              {rangeMode ? '📍 Switch to Single Mode' : '📅 Switch to Range Mode'}
+              {rangeMode ? 'Single Date Selection' : 'Range Selection'}
             </button>
             <button
               onClick={saveAvailability}
               disabled={saving}
-              className="flex items-center space-x-2 px-6 py-3 bg-white text-[#27465C] rounded-xl hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed font-bold transition-colors shadow-lg"
+              className="flex items-center space-x-2 px-6 py-2.5 bg-white text-[#27465C] rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed font-semibold transition-all border border-gray-300 shadow-sm"
             >
               {saving ? (
                 <>
@@ -501,28 +504,28 @@ const SpeakerCalendar: React.FC = () => {
               </div>
 
               {/* Legend */}
-              <div className="flex flex-wrap items-center gap-4 mb-4 text-sm font-medium">
+              <div className="flex flex-wrap items-center gap-6 mb-6 text-sm">
                 <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-green-100 border border-green-300 rounded"></div>
-                  <span>Available</span>
+                  <div className="w-3.5 h-3.5 bg-emerald-50 border border-emerald-500 rounded-sm"></div>
+                  <span className="text-gray-700">Available</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-red-100 border border-red-300 rounded"></div>
-                  <span>Unavailable</span>
+                  <div className="w-3.5 h-3.5 bg-slate-100 border border-slate-400 rounded-sm"></div>
+                  <span className="text-gray-700">Unavailable</span>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 bg-blue-500 rounded"></div>
-                  <span>Confirmed Event</span>
+                  <div className="w-3.5 h-3.5 bg-blue-600 rounded-sm"></div>
+                  <span className="text-gray-700">Confirmed Event</span>
                 </div>
                 {rangeMode && (
                   <div className="flex items-center space-x-2">
-                    <div className="w-4 h-4 bg-purple-200 border-2 border-purple-400 rounded"></div>
-                    <span>Selected Range</span>
+                    <div className="w-3.5 h-3.5 bg-indigo-100 border-2 border-indigo-500 rounded-sm"></div>
+                    <span className="text-gray-700">Selected Range</span>
                   </div>
                 )}
                 <div className="flex items-center space-x-2">
-                  <div className="w-4 h-4 ring-2 ring-[#27465C] rounded"></div>
-                  <span>Today</span>
+                  <div className="w-3.5 h-3.5 ring-2 ring-[#27465C] ring-offset-1 rounded-sm"></div>
+                  <span className="text-gray-700">Today</span>
                 </div>
               </div>
 
@@ -546,48 +549,47 @@ const SpeakerCalendar: React.FC = () => {
           <div className="lg:col-span-1 space-y-6">
             {rangeMode ? (
               <div className="bg-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-xl font-black text-gray-900 mb-4 flex items-center space-x-2">
-                  <span>📅</span>
-                  <span>Range Selection</span>
+                <h3 className="text-lg font-semibold text-gray-900 mb-5 pb-3 border-b border-gray-200">
+                  Range Selection
                 </h3>
 
-                <div className="space-y-4 mb-4">
-                  <div className="p-3 bg-purple-50 rounded-lg">
-                    <p className="text-xs font-bold text-purple-800 mb-1">Start Date:</p>
-                    <p className="text-sm font-medium text-purple-900">
+                <div className="space-y-3 mb-5">
+                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <p className="text-xs font-medium text-gray-600 mb-1">Start Date</p>
+                    <p className="text-sm font-semibold text-gray-900">
                       {rangeStart ? new Date(rangeStart).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Click a date to select'}
                     </p>
                   </div>
 
-                  <div className="p-3 bg-purple-50 rounded-lg">
-                    <p className="text-xs font-bold text-purple-800 mb-1">End Date:</p>
-                    <p className="text-sm font-medium text-purple-900">
+                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <p className="text-xs font-medium text-gray-600 mb-1">End Date</p>
+                    <p className="text-sm font-semibold text-gray-900">
                       {rangeEnd ? new Date(rangeEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : rangeStart ? 'Click another date' : 'Select start date first'}
                     </p>
                   </div>
                 </div>
 
                 {rangeStart && rangeEnd && (
-                  <div className="space-y-3 mb-4">
+                  <div className="space-y-2.5 mb-5">
                     <button
                       onClick={() => applyRangeAvailability(true)}
-                      className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-green-100 text-green-700 hover:bg-green-200 rounded-lg font-bold transition-colors"
+                      className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg font-medium transition-colors"
                     >
-                      <CheckCircle className="w-5 h-5" />
-                      <span>Mark Range as Available</span>
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Mark as Available</span>
                     </button>
 
                     <button
                       onClick={() => applyRangeAvailability(false)}
-                      className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-red-100 text-red-700 hover:bg-red-200 rounded-lg font-bold transition-colors"
+                      className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-600 text-white hover:bg-slate-700 rounded-lg font-medium transition-colors"
                     >
-                      <XCircle className="w-5 h-5" />
-                      <span>Mark Range as Unavailable</span>
+                      <XCircle className="w-4 h-4" />
+                      <span>Mark as Unavailable</span>
                     </button>
 
                     <button
                       onClick={clearRange}
-                      className="w-full px-4 py-2 border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
+                      className="w-full px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                     >
                       Clear Selection
                     </button>
@@ -595,16 +597,16 @@ const SpeakerCalendar: React.FC = () => {
                 )}
 
                 {(!rangeStart || !rangeEnd) && (
-                  <div className="p-4 bg-blue-50 rounded-lg">
-                    <p className="text-sm font-medium text-blue-800">
-                      <span className="font-bold">Tip:</span> Click on two dates to select a range. The selected range will be highlighted in purple.
+                  <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                    <p className="text-sm text-gray-700">
+                      <span className="font-semibold">Tip:</span> Click two dates to select a range. Selected dates will be highlighted.
                     </p>
                   </div>
                 )}
               </div>
             ) : selectedDate ? (
               <div className="bg-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-xl font-black text-gray-900 mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 mb-5 pb-3 border-b border-gray-200">
                   {new Date(selectedDate).toLocaleDateString('en-US', {
                     weekday: 'long',
                     month: 'long',
@@ -614,14 +616,14 @@ const SpeakerCalendar: React.FC = () => {
                 </h3>
 
                 {hasEvent(selectedDate) ? (
-                  <div className="p-4 bg-blue-50 rounded-lg mb-4">
-                    <div className="flex items-center text-blue-800 mb-2">
+                  <div className="p-4 bg-blue-50 rounded-lg border border-blue-200 mb-4">
+                    <div className="flex items-center text-blue-700 mb-3">
                       <CheckCircle className="w-5 h-5 mr-2" />
-                      <span className="font-bold">Confirmed Event</span>
+                      <span className="font-semibold">Confirmed Event</span>
                     </div>
                     {events.filter(e => e.event_date.split('T')[0] === selectedDate).map(event => (
-                      <div key={event.id} className="mt-3 text-sm">
-                        <p className="font-bold text-gray-900">{event.title}</p>
+                      <div key={event.id} className="mt-3 text-sm space-y-1">
+                        <p className="font-semibold text-gray-900">{event.title}</p>
                         <p className="text-gray-600">Host: {event.host_name}</p>
                         <p className="text-gray-600">Location: {event.location}</p>
                       </div>
@@ -629,23 +631,23 @@ const SpeakerCalendar: React.FC = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-3 mb-4">
+                    <div className="space-y-2.5 mb-5">
                       <button
                         onClick={() => toggleAvailability(selectedDate)}
-                        className={`w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-lg font-bold transition-colors ${
+                        className={`w-full flex items-center justify-center space-x-2 px-4 py-2.5 rounded-lg font-medium transition-colors ${
                           availability.get(selectedDate)?.is_available
-                            ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                            : 'bg-green-100 text-green-700 hover:bg-green-200'
+                            ? 'bg-slate-600 text-white hover:bg-slate-700'
+                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
                         }`}
                       >
                         {availability.get(selectedDate)?.is_available ? (
                           <>
-                            <XCircle className="w-5 h-5" />
+                            <XCircle className="w-4 h-4" />
                             <span>Mark as Unavailable</span>
                           </>
                         ) : (
                           <>
-                            <CheckCircle className="w-5 h-5" />
+                            <CheckCircle className="w-4 h-4" />
                             <span>Mark as Available</span>
                           </>
                         )}
@@ -653,32 +655,32 @@ const SpeakerCalendar: React.FC = () => {
 
                       <button
                         onClick={() => openNotesModal(selectedDate)}
-                        className="w-full px-4 py-3 border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
+                        className="w-full px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                       >
                         {availability.get(selectedDate)?.notes ? 'Edit Notes' : 'Add Notes'}
                       </button>
                     </div>
 
                     {availability.get(selectedDate)?.notes && (
-                      <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <p className="text-xs font-bold text-yellow-800 mb-1">Notes:</p>
-                        <p className="text-sm font-medium text-yellow-900">{availability.get(selectedDate)?.notes}</p>
+                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
+                        <p className="text-xs font-medium text-amber-700 mb-1">Notes</p>
+                        <p className="text-sm text-gray-900">{availability.get(selectedDate)?.notes}</p>
                       </div>
                     )}
 
-                    <div className={`p-4 rounded-lg ${
+                    <div className={`p-3 rounded-lg border ${
                       availability.get(selectedDate)?.is_available
-                        ? 'bg-green-50 border border-green-200'
-                        : 'bg-red-50 border border-red-200'
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-slate-50 border-slate-200'
                     }`}>
-                      <p className={`text-sm font-medium ${
+                      <p className={`text-sm ${
                         availability.get(selectedDate)?.is_available
-                          ? 'text-green-800'
-                          : 'text-red-800'
+                          ? 'text-gray-700'
+                          : 'text-gray-700'
                       }`}>
                         {availability.get(selectedDate)?.is_available
-                          ? 'You are available on this date. Hosts can send you booking requests.'
-                          : 'You are unavailable on this date. Hosts will not be able to book you.'}
+                          ? 'You are available on this date. Hosts can send booking requests.'
+                          : 'You are unavailable on this date. Hosts will see this when booking.'}
                       </p>
                     </div>
                   </>

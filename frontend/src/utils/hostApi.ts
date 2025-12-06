@@ -230,12 +230,12 @@ export const hostApi = {
 
   // Host Profile
   async getHostProfile(): Promise<any> {
-    const response = await api.get('/hosts/me/');
+    const response = await api.get('/host/profile/');
     return response.data;
   },
 
   async updateHostProfile(profileData: any): Promise<any> {
-    const response = await api.patch('/hosts/me/', profileData);
+    const response = await api.put('/host/profile/', profileData);
     return response.data;
   },
 
@@ -280,7 +280,7 @@ export const hostApi = {
   // Get all booking requests sent by host
   async getBookingRequests(status?: string): Promise<Event[]> {
     const params = status ? { status } : {};
-    const response = await api.get('/bookings/host/requests/', { params });
+    const response = await api.get('/bookings/host/outgoing/', { params });
     return response.data;
   },
 

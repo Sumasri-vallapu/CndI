@@ -577,6 +577,59 @@ def update_availability(request):
     return Response(serializer.data)
 
 
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def bulk_update_availability(request):
+    """Bulk update speaker availability for multiple dates"""
+    try:
+        speaker = Speaker.objects.get(user=request.user)
+    except Speaker.DoesNotExist:
+        return Response({'error': 'Speaker profile not found'}, status=404)
+
+    availability_data = request.data.get('availability', [])
+
+    if not isinstance(availability_data, list):
+        return Response({'error': 'availability must be a list'}, status=400)
+
+    updated_count = 0
+    created_count = 0
+    errors = []
+
+    for item in availability_data:
+        try:
+            date = item.get('date')
+            is_available = item.get('is_available', True)
+            notes = item.get('notes', '')
+
+            if not date:
+                errors.append({'error': 'date is required', 'item': item})
+                continue
+
+            availability, created = SpeakerAvailability.objects.update_or_create(
+                speaker=speaker,
+                date=date,
+                defaults={
+                    'is_available': is_available,
+                    'notes': notes
+                }
+            )
+
+            if created:
+                created_count += 1
+            else:
+                updated_count += 1
+
+        except Exception as e:
+            errors.append({'error': str(e), 'item': item})
+
+    return Response({
+        'message': f'Updated {updated_count} slots, created {created_count} slots',
+        'updated': updated_count,
+        'created': created_count,
+        'errors': errors
+    })
+
+
 # ==================== MESSAGING/CONVERSATION ENDPOINTS ====================
 
 @api_view(['GET'])
@@ -1224,6 +1277,29 @@ def create_booking_request(request):
     if speaker.profile_status != 'published':
         return Response({'error': 'Speaker is not available for bookings'}, status=400)
 
+    # Check speaker availability for the requested date
+    event_date = request.data.get('event_date')
+    availability_warning = None
+    if event_date:
+        try:
+            # Extract date from datetime string (format: "2025-01-15T14:30:00")
+            date_only = event_date.split('T')[0] if 'T' in event_date else event_date
+
+            # Check if speaker has marked this date as unavailable
+            availability = SpeakerAvailability.objects.filter(
+                speaker=speaker,
+                date=date_only
+            ).first()
+
+            if availability and not availability.is_available:
+                # Speaker marked this date as unavailable
+                # We'll add a warning but still allow the request (host might want to try anyway)
+                availability_warning = f"Note: Speaker marked this date as unavailable. Reason: {availability.notes or 'Not specified'}"
+                logger.warning(f"Booking request for unavailable date: {date_only} - Speaker {speaker.id}")
+        except Exception as e:
+            logger.error(f"Error checking availability: {str(e)}")
+            # Continue with booking even if availability check fails
+
     # Create booking request
     data = request.data.copy()
     data['speaker'] = speaker.id
@@ -1253,10 +1329,16 @@ def create_booking_request(request):
             logger.error(f"Failed to create booking notification: {str(e)}")
             # Continue even if notification fails
 
-        return Response({
+        response_data = {
             'message': 'Booking request sent successfully',
             'event': EventSerializer(event).data
-        }, status=status.HTTP_201_CREATED)
+        }
+
+        # Include availability warning if present
+        if availability_warning:
+            response_data['warning'] = availability_warning
+
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
     return Response(serializer.errors, status=400)
 

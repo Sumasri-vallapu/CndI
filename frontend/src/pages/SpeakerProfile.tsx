@@ -126,25 +126,37 @@ export default function SpeakerProfile() {
         </div>
       </nav>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <div className="max-w-6xl mx-auto px-4 py-6">
         {/* Profile Header */}
-        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 border border-white/20 mb-8">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
+        <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 mb-6">
+          <div className="flex flex-col md:flex-row gap-6 items-start">
             {/* Profile Image */}
             <div className="flex-shrink-0">
-              <img
-                src={speaker.profile_image || '/img2.png'}
-                alt={speaker.user_name}
-                className="w-48 h-48 rounded-2xl object-cover shadow-xl"
-              />
+              {speaker.profile_image ? (
+                <img
+                  src={speaker.profile_image}
+                  alt={speaker.user_name}
+                  className="w-32 h-32 rounded-xl object-cover shadow-lg"
+                  onError={(e) => {
+                    // If image fails to load, show default avatar
+                    e.currentTarget.src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(speaker.user_name) + '&size=128&background=27465C&color=fff&bold=true';
+                  }}
+                />
+              ) : (
+                <div className="w-32 h-32 rounded-xl bg-gradient-to-br from-[#27465C] to-[#1e3a4a] flex items-center justify-center shadow-lg">
+                  <span className="text-white text-4xl font-black">
+                    {speaker.user_name.charAt(0).toUpperCase()}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Profile Info */}
             <div className="flex-1">
-              <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-6">
+              <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-4">
                 <div>
-                  <h1 className="text-3xl sm:text-4xl font-black text-white mb-2">{speaker.user_name}</h1>
-                  <h2 className="text-xl sm:text-2xl text-white/90 font-medium mb-2 capitalize">{speaker.expertise}</h2>
+                  <h1 className="text-2xl sm:text-3xl font-black text-white mb-2">{speaker.user_name}</h1>
+                  <h2 className="text-lg sm:text-xl text-white/90 font-semibold mb-2 capitalize">{speaker.expertise}</h2>
                   <p className="text-white/80 mb-2">{speaker.industry}</p>
                   <p className="text-white/70 mb-4 flex items-center gap-2">
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -189,7 +201,7 @@ export default function SpeakerProfile() {
                     Send Request
                   </button>
                   <button
-                    onClick={() => navigate(`/speaker/calendar/${speaker.id}`)}
+                    onClick={() => navigate(`/host/view-speaker-calendar/${speaker.id}`)}
                     className="w-full bg-white/20 text-white border-2 border-white/30 hover:bg-white/30 hover:border-white/50 font-medium py-3 px-6 rounded-lg transition-all duration-300"
                   >
                     View Calendar

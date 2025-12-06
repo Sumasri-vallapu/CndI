@@ -33,10 +33,10 @@ import PaymentFlow from './pages/PaymentFlow';
 import HostMessaging from './pages/HostMessagingSimple';
 import SpeakerMessaging from './pages/SpeakerMessaging';
 import SendSpeakerRequest from './pages/SendSpeakerRequest';
-import DashboardLink from './components/DashboardLink';
 import PendingApproval from './pages/PendingApproval';
 import AccountRejected from './pages/AccountRejected';
 import AccountApproved from './pages/AccountApproved';
+import ViewSpeakerCalendar from './pages/ViewSpeakerCalendar';
 
 // Simple Protected component for testing
 const Protected = () => {
@@ -53,9 +53,6 @@ const Protected = () => {
 export default function App() {
   return (
     <BrowserRouter>
-      {/* Global floating dashboard link button */}
-      <DashboardLink />
-
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/home" element={<Home />} />
@@ -96,6 +93,7 @@ export default function App() {
         <Route path="/host/book-speaker/:speakerId" element={<ProtectedRoute requiredRole="host"><BookingSpeakerForm /></ProtectedRoute>} />
         <Route path="/host/booking-requests" element={<ProtectedRoute requiredRole="host"><HostBookingRequests /></ProtectedRoute>} />
         <Route path="/host/booking/:bookingId" element={<ProtectedRoute requiredRole="host"><BookingDetails /></ProtectedRoute>} />
+        <Route path="/host/view-speaker-calendar/:speakerId" element={<ProtectedRoute requiredRole="host"><ViewSpeakerCalendar /></ProtectedRoute>} />
 
         {/* Speaker Dashboard and Management Routes - Protected */}
         <Route path="/speaker/dashboard" element={<ProtectedRoute requiredRole="speaker"><SpeakerDashboard /></ProtectedRoute>} />

@@ -61,14 +61,34 @@ const BookingSpeakerForm = () => {
         setError('Please fill in all required fields');
         return;
       }
+      if (formData.title.length > 200) {
+        setError('Event title must be 200 characters or less');
+        return;
+      }
     } else if (currentStep === 2) {
       if (!formData.event_date || !formData.event_time || !formData.location) {
         setError('Please fill in all required fields');
         return;
       }
+      if (formData.location.length > 300) {
+        setError('Location must be 300 characters or less');
+        return;
+      }
+      if (formData.duration_minutes < 15) {
+        setError('Duration must be at least 15 minutes');
+        return;
+      }
     } else if (currentStep === 3) {
       if (!formData.audience || !formData.audience_size) {
         setError('Please fill in all required fields');
+        return;
+      }
+      if (formData.audience.length > 200) {
+        setError('Audience type must be 200 characters or less');
+        return;
+      }
+      if (formData.audience_size < 1) {
+        setError('Audience size must be at least 1');
         return;
       }
     }
@@ -132,7 +152,9 @@ const BookingSpeakerForm = () => {
           className="w-full p-2 border rounded"
           placeholder="e.g., Tech Conference 2024"
           required
+          maxLength={200}
         />
+        <p className="text-sm text-gray-600 mt-1">{formData.title.length}/200 characters</p>
       </div>
 
       <div>
@@ -146,6 +168,7 @@ const BookingSpeakerForm = () => {
           placeholder="Describe your event, what you expect from the speaker..."
           required
         />
+        <p className="text-sm text-gray-600 mt-1">Provide detailed information about your event</p>
       </div>
 
       <div>
@@ -213,6 +236,7 @@ const BookingSpeakerForm = () => {
           step="15"
           required
         />
+        <p className="text-sm text-gray-600 mt-1">Minimum 15 minutes, in 15-minute increments</p>
       </div>
 
       <div>
@@ -225,7 +249,9 @@ const BookingSpeakerForm = () => {
           className="w-full p-2 border rounded"
           placeholder="City, State"
           required
+          maxLength={300}
         />
+        <p className="text-sm text-gray-600 mt-1">{formData.location.length}/300 characters</p>
       </div>
 
       <div>
@@ -256,7 +282,9 @@ const BookingSpeakerForm = () => {
           className="w-full p-2 border rounded"
           placeholder="e.g., Business Professionals, Students, Tech Enthusiasts"
           required
+          maxLength={200}
         />
+        <p className="text-sm text-gray-600 mt-1">{formData.audience.length}/200 characters</p>
       </div>
 
       <div>
@@ -270,6 +298,7 @@ const BookingSpeakerForm = () => {
           min="1"
           required
         />
+        <p className="text-sm text-gray-600 mt-1">Minimum 1 person</p>
       </div>
 
       <div>
@@ -333,7 +362,7 @@ const BookingSpeakerForm = () => {
           placeholder="Enter your budget"
         />
         <p className="text-sm text-gray-600 mt-1">
-          Or specify a range below
+          Or specify a range below. Whole numbers only (max 10 digits)
         </p>
       </div>
 
@@ -349,6 +378,7 @@ const BookingSpeakerForm = () => {
             min="0"
             step="100"
           />
+          <p className="text-sm text-gray-600 mt-1">Minimum budget amount</p>
         </div>
 
         <div>
@@ -362,6 +392,7 @@ const BookingSpeakerForm = () => {
             min="0"
             step="100"
           />
+          <p className="text-sm text-gray-600 mt-1">Maximum budget amount</p>
         </div>
       </div>
 

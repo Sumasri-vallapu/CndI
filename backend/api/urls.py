@@ -119,6 +119,7 @@ urlpatterns = [
     # Availability Endpoints
     path('speaker/<int:speaker_id>/availability/', api_views.speaker_availability, name='api-speaker-availability'),
     path('speaker/availability/update/', api_views.update_availability, name='api-update-availability'),
+    path('speaker/availability/bulk-update/', api_views.bulk_update_availability, name='api-bulk-update-availability'),
 
     # Messaging/Conversation Endpoints
     path('conversations/', api_views.conversations_list, name='api-conversations-list'),

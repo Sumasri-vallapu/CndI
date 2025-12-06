@@ -275,7 +275,9 @@ const SpeakerProfileSetup = () => {
           rows={4}
           required
           placeholder="Tell us about yourself..."
+          maxLength={1000}
         />
+        <p className="text-sm text-gray-500 mt-1">{basicInfo.bio.length}/1000 characters</p>
       </div>
 
       <div>
@@ -333,7 +335,9 @@ const SpeakerProfileSetup = () => {
           className="w-full p-2 border rounded"
           placeholder="City, State/Country"
           required
+          maxLength={200}
         />
+        <p className="text-sm text-gray-500 mt-1">{basicInfo.location.length}/200 characters</p>
       </div>
 
       <div>
@@ -345,7 +349,9 @@ const SpeakerProfileSetup = () => {
           className="w-full p-2 border rounded"
           placeholder="English, Telugu, Hindi (comma-separated)"
           required
+          maxLength={200}
         />
+        <p className="text-sm text-gray-500 mt-1">{basicInfo.languages.length}/200 characters</p>
       </div>
 
       <div>
@@ -356,7 +362,9 @@ const SpeakerProfileSetup = () => {
           onChange={(e) => setBasicInfo({ ...basicInfo, industry: e.target.value })}
           className="w-full p-2 border rounded"
           placeholder="e.g., Software Development"
+          maxLength={100}
         />
+        <p className="text-sm text-gray-500 mt-1">{basicInfo.industry.length}/100 characters</p>
       </div>
 
       <div>
@@ -368,6 +376,7 @@ const SpeakerProfileSetup = () => {
           className="w-full p-2 border rounded"
           placeholder="https://yourwebsite.com"
         />
+        <p className="text-sm text-gray-500 mt-1">Must be a valid URL starting with http:// or https://</p>
       </div>
     </div>
   );

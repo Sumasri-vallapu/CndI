@@ -63,8 +63,11 @@ export const ENDPOINTS = {
   HOST_DASHBOARD: `${BASE_URL}/host/dashboard/`,
   SPEAKER_DASHBOARD: `${BASE_URL}/speaker/dashboard/`,
 
-  // Availability endpoints (TODO: Backend implementation needed)
+  // Availability endpoints
   SPEAKER_AVAILABILITY: `${BASE_URL}/speaker/availability/`,
+  SPEAKER_AVAILABILITY_BY_ID: (id: number) => `${BASE_URL}/speaker/${id}/availability/`,
+  UPDATE_AVAILABILITY: `${BASE_URL}/speaker/availability/update/`,
+  BULK_UPDATE_AVAILABILITY: `${BASE_URL}/speaker/availability/bulk-update/`,
 
   // Payment endpoints
   PAYMENTS: `${BASE_URL}/payments/`,

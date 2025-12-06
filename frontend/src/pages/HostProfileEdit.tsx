@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Save, 
+import {
+  ArrowLeft,
+  Save,
   Upload,
   User,
   Mail,
@@ -16,8 +16,10 @@ import {
   Instagram,
   Youtube,
   Plus,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
+import { hostApi } from '../utils/hostApi';
 
 interface SocialMedia {
   platform: string;
@@ -32,38 +34,81 @@ interface Expertise {
 const HostProfileEdit: React.FC = () => {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
   const [formData, setFormData] = useState({
-    firstName: 'Dr. Sarah',
-    lastName: 'Johnson',
-    email: 'sarah.johnson@email.com',
-    username: 'sarahjohnson',
-    phone: '+1 (555) 123-4567',
-    location: 'San Francisco, CA',
-    organization: 'Stanford Medical Center',
-    title: 'Chief Medical Officer',
-    bio: 'Dr. Sarah Johnson is a renowned healthcare leader with over 15 years of experience in medical innovation and digital health transformation. She has led groundbreaking research in AI applications for healthcare and has been a keynote speaker at numerous international conferences.',
-    website: 'https://sarahjohnson-md.com',
-    yearsSpeaking: '10',
-    languages: ['English', 'Spanish'],
-    industry: 'Healthcare'
+    firstName: '',
+    lastName: '',
+    email: '',
+    username: '',
+    phone: '',
+    location: '',
+    organization: '',
+    title: '',
+    bio: '',
+    website: '',
+    yearsSpeaking: '',
+    languages: [] as string[],
+    industry: ''
   });
 
-  const [socialMedia, setSocialMedia] = useState<SocialMedia[]>([
-    { platform: 'LinkedIn', url: 'https://linkedin.com/in/sarahjohnson' },
-    { platform: 'Twitter', url: 'https://twitter.com/sarahjohnsonmd' }
-  ]);
+  const [socialMedia, setSocialMedia] = useState<SocialMedia[]>([]);
 
-  const [expertise, setExpertise] = useState<Expertise[]>([
-    { id: 1, topic: 'Healthcare Innovation' },
-    { id: 2, topic: 'AI in Medicine' },
-    { id: 3, topic: 'Digital Health' },
-    { id: 4, topic: 'Medical Leadership' }
-  ]);
+  const [expertise, setExpertise] = useState<Expertise[]>([]);
 
   const [newExpertise, setNewExpertise] = useState('');
   const [profileImage, setProfileImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState('/api/placeholder/120/120');
+  const [imagePreview, setImagePreview] = useState('');
+
+  // Load profile data on mount
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
+  const loadProfile = async () => {
+    try {
+      setLoading(true);
+      console.log('🔍 Fetching host profile...');
+      const data = await hostApi.getHostProfile();
+      console.log('✅ Profile loaded:', data);
+
+      // Populate form with existing data
+      setFormData({
+        firstName: data.user_info?.first_name || '',
+        lastName: data.user_info?.last_name || '',
+        email: data.user_info?.email || '',
+        username: data.username || '',
+        phone: data.phone || '',
+        location: data.location || '',
+        organization: data.company_name || '',
+        title: data.title || '',
+        bio: data.bio || '',
+        website: data.website || '',
+        yearsSpeaking: data.years_speaking || '',
+        languages: data.languages ? data.languages.split(',').map((l: string) => l.trim()) : [],
+        industry: data.organization_type || ''
+      });
+
+      setImagePreview(data.profile_image || '');
+
+      // Parse social media if exists
+      if (data.social_media && typeof data.social_media === 'object') {
+        const socialArray = Object.entries(data.social_media).map(([platform, url]) => ({
+          platform,
+          url: url as string
+        }));
+        setSocialMedia(socialArray);
+      }
+
+      setLoading(false);
+    } catch (err: any) {
+      console.error('❌ Error loading profile:', err);
+      setError('Failed to load profile. Please try refreshing the page.');
+      setLoading(false);
+    }
+  };
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
