@@ -36,16 +36,18 @@ const HostRequests: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load booking requests on mount
+  // Load booking requests on mount and when status filter changes
   useEffect(() => {
     loadBookingRequests();
-  }, []);
+  }, [statusFilter]);
 
   const loadBookingRequests = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await hostApi.getBookingRequests();
+      // Pass status filter to backend (send undefined if 'all' to get all requests)
+      const statusParam = statusFilter === 'all' ? undefined : statusFilter;
+      const data = await hostApi.getBookingRequests(statusParam);
       setRequests(data);
       setFilteredRequests(data);
     } catch (err: any) {
@@ -56,6 +58,7 @@ const HostRequests: React.FC = () => {
     }
   };
 
+  // Frontend search filtering (searches across multiple fields)
   useEffect(() => {
     let filtered = requests;
 
@@ -67,12 +70,8 @@ const HostRequests: React.FC = () => {
       );
     }
 
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(request => request.status === statusFilter);
-    }
-
     setFilteredRequests(filtered);
-  }, [searchTerm, statusFilter, requests]);
+  }, [searchTerm, requests]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -176,10 +175,10 @@ const HostRequests: React.FC = () => {
               />
             </div>
             {/* Custom Dropdown */}
-            <div className="relative">
+            <div className="relative w-full sm:w-56">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="w-full sm:w-56 px-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl flex items-center justify-between hover:bg-white/30 transition-all duration-200 focus:outline-none focus:border-white/50"
+                className="w-full px-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl flex items-center justify-between hover:bg-white/30 transition-all duration-200 focus:outline-none focus:border-white/50"
               >
                 <div className="flex items-center space-x-2">
                   <Filter className="w-4 h-4 text-white/80" />
@@ -200,12 +199,12 @@ const HostRequests: React.FC = () => {
                 <>
                   {/* Backdrop */}
                   <div
-                    className="fixed inset-0 z-10"
+                    className="fixed inset-0 z-[9998]"
                     onClick={() => setShowDropdown(false)}
                   />
 
                   {/* Dropdown List */}
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-[#1e3a4a] border-2 border-white/20 rounded-xl shadow-2xl z-20 overflow-hidden">
+                  <div className="absolute top-full left-0 right-0 sm:left-auto sm:right-0 sm:w-64 mt-2 bg-[#1e3a4a] border-2 border-white/20 rounded-xl shadow-2xl z-[9999] overflow-hidden max-h-96 overflow-y-auto">
                     {statusOptions.map((option) => (
                       <button
                         key={option.value}

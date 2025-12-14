@@ -280,7 +280,7 @@ export const hostApi = {
   // Get all booking requests sent by host
   async getBookingRequests(status?: string): Promise<Event[]> {
     const params = status ? { status } : {};
-    const response = await api.get('/bookings/host/outgoing/', { params });
+    const response = await api.get('/bookings/host/requests/', { params });
     return response.data;
   },
 

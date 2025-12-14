@@ -74,4 +74,11 @@ export const ENDPOINTS = {
   CREATE_RAZORPAY_ORDER: `${BASE_URL}/razorpay/create-order/`,
   VERIFY_RAZORPAY_PAYMENT: `${BASE_URL}/razorpay/verify-payment/`,
 
+  // Notification endpoints
+  NOTIFICATIONS: `${BASE_URL}/notifications/`,
+  NOTIFICATIONS_UNREAD_COUNT: `${BASE_URL}/notifications/unread-count/`,
+  MARK_NOTIFICATION_READ: (id: number) => `${BASE_URL}/notifications/${id}/read/`,
+  MARK_ALL_NOTIFICATIONS_READ: `${BASE_URL}/notifications/mark-all-read/`,
+  DELETE_NOTIFICATION: (id: number) => `${BASE_URL}/notifications/${id}/delete/`,
+
 } as const; 

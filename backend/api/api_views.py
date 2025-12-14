@@ -127,7 +127,7 @@ def debug_user_profiles(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def host_dashboard(request):
-    """Get host dashboard data"""
+    """Get host dashboard data with comprehensive analytics"""
     try:
         host = Host.objects.get(user=request.user)
     except Host.DoesNotExist:
@@ -135,16 +135,107 @@ def host_dashboard(request):
 
     # Get all events for this host
     events = Event.objects.filter(organizer_email=request.user.email)
+    now = timezone.now()
 
-    stats = {
+    # Current stats
+    current_stats = {
         'total_requests': events.count(),
         'pending_requests': events.filter(status='pending').count(),
         'accepted_requests': events.filter(status='accepted').count(),
         'completed_events': events.filter(status='completed').count(),
         'upcoming_events': events.filter(
             status__in=['accepted', 'confirmed'],
-            event_date__gte=timezone.now()
+            event_date__gte=now
         ).count(),
+    }
+
+    # Previous period stats for trends (last 30 days vs previous 30 days)
+    thirty_days_ago = now - timedelta(days=30)
+    sixty_days_ago = now - timedelta(days=60)
+
+    current_period_events = events.filter(created_at__gte=thirty_days_ago)
+    previous_period_events = events.filter(created_at__gte=sixty_days_ago, created_at__lt=thirty_days_ago)
+
+    def calculate_trend(current, previous):
+        if previous == 0:
+            return 100 if current > 0 else 0
+        return round(((current - previous) / previous) * 100, 1)
+
+    trends = {
+        'pending_requests': calculate_trend(
+            current_period_events.filter(status='pending').count(),
+            previous_period_events.filter(status='pending').count()
+        ),
+        'upcoming_events': calculate_trend(
+            current_stats['upcoming_events'],
+            events.filter(
+                status__in=['accepted', 'confirmed'],
+                event_date__gte=thirty_days_ago,
+                event_date__lt=now
+            ).count()
+        ),
+        'completed_events': calculate_trend(
+            current_period_events.filter(status='completed').count(),
+            previous_period_events.filter(status='completed').count()
+        ),
+        'total_requests': calculate_trend(
+            current_period_events.count(),
+            previous_period_events.count()
+        ),
+    }
+
+    # Monthly requests trend (last 6 months)
+    monthly_trend = []
+    for i in range(5, -1, -1):
+        month_start = now - timedelta(days=30 * (i + 1))
+        month_end = now - timedelta(days=30 * i)
+        month_events = events.filter(created_at__gte=month_start, created_at__lt=month_end)
+        monthly_trend.append({
+            'month': month_start.strftime('%b'),
+            'requests': month_events.count()
+        })
+
+    # Status distribution
+    status_distribution = [
+        {'name': 'Pending', 'value': current_stats['pending_requests']},
+        {'name': 'Accepted', 'value': current_stats['accepted_requests']},
+        {'name': 'Completed', 'value': current_stats['completed_events']},
+    ]
+
+    # Weekly activity (last 7 days)
+    weekly_activity = []
+    for i in range(6, -1, -1):
+        day = now - timedelta(days=i)
+        day_events = events.filter(
+            event_date__year=day.year,
+            event_date__month=day.month,
+            event_date__day=day.day
+        )
+        weekly_activity.append({
+            'day': day.strftime('%a'),
+            'events': day_events.count()
+        })
+
+    # Performance metrics
+    total_events = events.count()
+    responded_events = events.exclude(status='pending').count()
+    successful_events = events.filter(status='completed').count()
+
+    # Calculate average response time (simplified - time from event creation to status change)
+    avg_response_time = 0
+    if responded_events > 0:
+        response_times = []
+        for event in events.exclude(status='pending')[:20]:  # Sample last 20
+            if event.updated_at and event.created_at:
+                diff = (event.updated_at - event.created_at).total_seconds() / 3600  # hours
+                response_times.append(diff)
+        if response_times:
+            avg_response_time = round(sum(response_times) / len(response_times), 1)
+
+    performance_metrics = {
+        'response_rate': round((responded_events / total_events * 100), 0) if total_events > 0 else 0,
+        'success_rate': round((successful_events / total_events * 100), 0) if total_events > 0 else 0,
+        'avg_response_time': avg_response_time,
     }
 
     # Get recent requests
@@ -153,7 +244,12 @@ def host_dashboard(request):
     ).data
 
     return Response({
-        'stats': stats,
+        'stats': current_stats,
+        'trends': trends,
+        'monthly_trend': monthly_trend,
+        'status_distribution': status_distribution,
+        'weekly_activity': weekly_activity,
+        'performance_metrics': performance_metrics,
         'recent_requests': recent_requests,
         'profile': HostSerializer(host).data
     })
@@ -391,7 +487,7 @@ def speakers_list(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def speaker_dashboard(request):
-    """Get speaker dashboard data"""
+    """Get speaker dashboard data with comprehensive analytics"""
     try:
         speaker = Speaker.objects.get(user=request.user)
     except Speaker.DoesNotExist:
@@ -399,17 +495,162 @@ def speaker_dashboard(request):
 
     # Get all events for this speaker
     events = Event.objects.filter(speaker=speaker)
+    now = timezone.now()
 
-    stats = {
+    # Current stats
+    current_stats = {
         'total_requests': events.count(),
         'pending_requests': events.filter(status='pending').count(),
         'accepted_requests': events.filter(status='accepted').count(),
         'completed_events': events.filter(status='completed').count(),
         'upcoming_events': events.filter(
             status__in=['accepted', 'confirmed'],
-            event_date__gte=timezone.now()
+            event_date__gte=now
         ).count(),
-        'average_rating': speaker.average_rating,
+        'average_rating': speaker.average_rating or 0,
+    }
+
+    # Previous period stats for trends (last 30 days vs previous 30 days)
+    thirty_days_ago = now - timedelta(days=30)
+    sixty_days_ago = now - timedelta(days=60)
+
+    current_period_events = events.filter(created_at__gte=thirty_days_ago)
+    previous_period_events = events.filter(created_at__gte=sixty_days_ago, created_at__lt=thirty_days_ago)
+
+    def calculate_trend(current, previous):
+        if previous == 0:
+            return 100 if current > 0 else 0
+        return round(((current - previous) / previous) * 100, 1)
+
+    # Get previous rating
+    previous_ratings = EventRating.objects.filter(
+        event__speaker=speaker,
+        created_at__lt=thirty_days_ago
+    )
+    if previous_ratings.exists():
+        from django.db.models import Avg
+        previous_avg_rating = previous_ratings.aggregate(Avg('overall_rating'))['overall_rating__avg'] or 0
+        rating_trend = round(current_stats['average_rating'] - previous_avg_rating, 1)
+    else:
+        rating_trend = 0
+
+    trends = {
+        'pending_requests': calculate_trend(
+            current_period_events.filter(status='pending').count(),
+            previous_period_events.filter(status='pending').count()
+        ),
+        'upcoming_events': calculate_trend(
+            current_stats['upcoming_events'],
+            events.filter(
+                status__in=['accepted', 'confirmed'],
+                event_date__gte=thirty_days_ago,
+                event_date__lt=now
+            ).count()
+        ),
+        'completed_events': calculate_trend(
+            current_period_events.filter(status='completed').count(),
+            previous_period_events.filter(status='completed').count()
+        ),
+        'average_rating': rating_trend,
+    }
+
+    # Monthly earnings and events (last 6 months)
+    monthly_data = []
+    for i in range(5, -1, -1):
+        month_start = now - timedelta(days=30 * (i + 1))
+        month_end = now - timedelta(days=30 * i)
+        month_events = events.filter(
+            status='completed',
+            event_date__gte=month_start,
+            event_date__lt=month_end
+        )
+
+        # Calculate earnings for the month
+        month_earnings = 0
+        for event in month_events:
+            if event.requested_price:
+                month_earnings += event.requested_price
+
+        monthly_data.append({
+            'month': month_start.strftime('%b'),
+            'earnings': month_earnings,
+            'events': month_events.count()
+        })
+
+    # Status distribution
+    status_distribution = [
+        {'name': 'Pending', 'value': current_stats['pending_requests']},
+        {'name': 'Accepted', 'value': current_stats['accepted_requests']},
+        {'name': 'Upcoming', 'value': current_stats['upcoming_events']},
+        {'name': 'Completed', 'value': current_stats['completed_events']},
+    ]
+
+    # Weekly activity (last 7 days)
+    weekly_activity = []
+    for i in range(6, -1, -1):
+        day = now - timedelta(days=i)
+        day_events = events.filter(
+            event_date__year=day.year,
+            event_date__month=day.month,
+            event_date__day=day.day,
+            status__in=['completed', 'confirmed', 'accepted']
+        )
+        weekly_activity.append({
+            'day': day.strftime('%a'),
+            'sessions': day_events.count()
+        })
+
+    # Rating trend (last 6 months)
+    from django.db.models import Avg
+    rating_trend_data = []
+    for i in range(5, -1, -1):
+        month_start = now - timedelta(days=30 * (i + 1))
+        month_end = now - timedelta(days=30 * i)
+        month_ratings = EventRating.objects.filter(
+            event__speaker=speaker,
+            created_at__gte=month_start,
+            created_at__lt=month_end
+        )
+        avg_rating = month_ratings.aggregate(Avg('overall_rating'))['overall_rating__avg'] or current_stats['average_rating']
+        rating_trend_data.append({
+            'month': month_start.strftime('%b'),
+            'rating': round(avg_rating, 1) if avg_rating else current_stats['average_rating']
+        })
+
+    # Performance metrics
+    total_events = events.count()
+    accepted_events = events.filter(status__in=['accepted', 'confirmed', 'completed']).count()
+    completed_events = events.filter(status='completed').count()
+    responded_events = events.exclude(status='pending').count()
+
+    # Calculate average response time
+    avg_response_time = 0
+    if responded_events > 0:
+        response_times = []
+        for event in events.exclude(status='pending')[:20]:  # Sample last 20
+            if event.updated_at and event.created_at:
+                diff = (event.updated_at - event.created_at).total_seconds() / 3600  # hours
+                response_times.append(diff)
+        if response_times:
+            avg_response_time = round(sum(response_times) / len(response_times), 1)
+
+    # Calculate profile completeness
+    profile_fields = [
+        speaker.bio,
+        speaker.expertise,
+        speaker.profile_image,
+        speaker.location,
+        speaker.languages,
+        speaker.industry,
+    ]
+    filled_fields = sum(1 for field in profile_fields if field)
+    profile_completeness = round((filled_fields / len(profile_fields)) * 100, 0)
+
+    performance_metrics = {
+        'acceptance_rate': round((accepted_events / total_events * 100), 0) if total_events > 0 else 0,
+        'completion_rate': round((completed_events / accepted_events * 100), 0) if accepted_events > 0 else 0,
+        'avg_response_time': avg_response_time,
+        'profile_completeness': profile_completeness,
     }
 
     # Get recent requests
@@ -418,7 +659,13 @@ def speaker_dashboard(request):
     ).data
 
     return Response({
-        'stats': stats,
+        'stats': current_stats,
+        'trends': trends,
+        'monthly_data': monthly_data,
+        'status_distribution': status_distribution,
+        'weekly_activity': weekly_activity,
+        'rating_trend': rating_trend_data,
+        'performance_metrics': performance_metrics,
         'recent_requests': recent_requests,
         'profile': SpeakerSerializer(speaker).data
     })
@@ -1355,7 +1602,8 @@ def host_booking_requests(request):
     # Get filter parameters
     status_filter = request.query_params.get('status')
 
-    events = Event.objects.filter(host=host)
+    # Filter by organizer_email for consistency with host_dashboard
+    events = Event.objects.filter(organizer_email=request.user.email)
 
     if status_filter:
         events = events.filter(status=status_filter)
