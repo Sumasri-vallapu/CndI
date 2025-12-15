@@ -160,13 +160,34 @@ class Speaker(models.Model):
         ('rejected', 'Rejected'),
     ]
 
+    PROFILE_STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('published', 'Published'),
+        ('paused', 'Paused'),
+    ]
+
+    PRICING_TYPE_CHOICES = [
+        ('hourly', 'Hourly Rate'),
+        ('per_event', 'Per Event'),
+        ('both', 'Both'),
+        ('package', 'Package Deals'),
+    ]
+
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     username = models.CharField(max_length=50, unique=True, help_text="Unique username for messaging")
     bio = models.TextField(max_length=1000, blank=True)
     expertise = models.CharField(max_length=20, choices=EXPERTISE_CHOICES, blank=True)
     speaking_topics = models.TextField(help_text="Comma-separated list of speaking topics", blank=True)
     experience_years = models.PositiveIntegerField(default=0)
+
+    # Pricing Fields
+    pricing_type = models.CharField(max_length=20, choices=PRICING_TYPE_CHOICES, default='hourly')
     hourly_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    per_event_rate = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, help_text="Base rate per event")
+
+    # Profile Status
+    profile_status = models.CharField(max_length=20, choices=PROFILE_STATUS_CHOICES, default='draft')
+
     availability_status = models.CharField(max_length=20, choices=AVAILABILITY_STATUS, default='available')
     profile_image = models.URLField(blank=True)
     website = models.URLField(blank=True)
@@ -175,8 +196,41 @@ class Speaker(models.Model):
     languages = models.CharField(max_length=200, blank=True, help_text="Comma-separated languages")
     industry = models.CharField(max_length=100, blank=True)
 
+    # Portfolio & Past Work
+    portfolio_videos = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of video objects: [{title, url, thumbnail_url, description}]"
+    )
+    portfolio_images = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of image URLs"
+    )
+    past_events = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of past event objects: [{title, organization, date, description, audience_size}]"
+    )
+
+    # Performance Metrics
+    response_time_hours = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Average response time in hours"
+    )
+    completion_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=100.00,
+        help_text="Percentage of completed bookings"
+    )
+
     # Admin Approval Fields
-    approval_status = models.CharField(max_length=20, choices=APPROVAL_STATUS_CHOICES, default='pending')
+    # Speakers are auto-approved (unlike hosts who need manual approval)
+    approval_status = models.CharField(max_length=20, choices=APPROVAL_STATUS_CHOICES, default='approved')
     rejection_reason = models.TextField(blank=True, help_text="Reason for rejection (if applicable)")
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_speakers')
@@ -189,7 +243,7 @@ class Speaker(models.Model):
 
     def __str__(self):
         return f"{self.user.first_name} {self.user.last_name} - {self.expertise}"
-    
+
     @property
     def average_rating(self):
         ratings = self.event_ratings.all()
@@ -197,19 +251,118 @@ class Speaker(models.Model):
             return sum(rating.rating for rating in ratings) / len(ratings)
         return 0
 
+    @property
+    def total_reviews(self):
+        return self.event_ratings.count()
+
+    @property
+    def profile_completion_percentage(self):
+        """Calculate profile completion percentage"""
+        fields_to_check = [
+            bool(self.bio),
+            bool(self.expertise),
+            bool(self.speaking_topics),
+            bool(self.experience_years > 0),
+            bool(self.profile_image),
+            bool(self.location),
+            bool(self.languages),
+            bool(self.hourly_rate or self.per_event_rate),
+            len(self.portfolio_videos) > 0 or len(self.portfolio_images) > 0,
+            len(self.past_events) > 0,
+        ]
+        completed = sum(fields_to_check)
+        total = len(fields_to_check)
+        return round((completed / total) * 100, 2)
+
+    def can_publish(self):
+        """Check if profile meets minimum requirements to publish"""
+        return self.profile_completion_percentage >= 70
+
+
+class SpeakerPortfolioItem(models.Model):
+    """Portfolio items for speakers (videos, images, documents)"""
+    ITEM_TYPE_CHOICES = [
+        ('video', 'Video'),
+        ('image', 'Image'),
+        ('document', 'Document'),
+    ]
+
+    speaker = models.ForeignKey(Speaker, on_delete=models.CASCADE, related_name='portfolio_items')
+    item_type = models.CharField(max_length=20, choices=ITEM_TYPE_CHOICES)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    url = models.URLField(help_text="URL to video (YouTube, Vimeo) or image")
+    thumbnail_url = models.URLField(blank=True, help_text="Thumbnail for videos")
+    display_order = models.PositiveIntegerField(default=0)
+    is_featured = models.BooleanField(default=False, help_text="Show on profile prominently")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['speaker', 'display_order', '-created_at']
+
+    def __str__(self):
+        return f"{self.speaker.user.first_name} - {self.title} ({self.item_type})"
+
+
+class PricingPackage(models.Model):
+    """Pricing packages for speakers (e.g., Basic Talk, Workshop, Full-Day Training)"""
+    PACKAGE_TYPE_CHOICES = [
+        ('talk', 'Talk/Presentation'),
+        ('workshop', 'Workshop'),
+        ('training', 'Training Session'),
+        ('keynote', 'Keynote Speech'),
+        ('panel', 'Panel Discussion'),
+        ('consultation', 'Consultation'),
+        ('custom', 'Custom Package'),
+    ]
+
+    speaker = models.ForeignKey(Speaker, on_delete=models.CASCADE, related_name='pricing_packages')
+    package_name = models.CharField(max_length=100, help_text="e.g., 'Basic Talk', 'Half-Day Workshop'")
+    package_type = models.CharField(max_length=20, choices=PACKAGE_TYPE_CHOICES)
+    description = models.TextField(help_text="What's included in this package")
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    duration_hours = models.DecimalField(max_digits=4, decimal_places=1, help_text="Duration in hours")
+
+    # What's included
+    includes_qa = models.BooleanField(default=True, help_text="Includes Q&A session")
+    includes_materials = models.BooleanField(default=False, help_text="Includes handouts/materials")
+    includes_recording = models.BooleanField(default=False, help_text="Allows recording")
+    max_audience_size = models.PositiveIntegerField(null=True, blank=True, help_text="Maximum audience size (optional)")
+
+    # Additional options
+    additional_features = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of additional features: ['Feature 1', 'Feature 2']"
+    )
+
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0, help_text="Order to display packages")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['speaker', 'display_order', 'price']
+        unique_together = ['speaker', 'package_name']
+
+    def __str__(self):
+        return f"{self.speaker.user.first_name} - {self.package_name} (₹{self.price})"
+
 
 class Event(models.Model):
     """Event model for speaking engagements"""
     STATUS_CHOICES = [
         ('draft', 'Draft'),
-        ('pending', 'Pending'),
-        ('accepted', 'Accepted'),
-        ('declined', 'Declined'),
-        ('confirmed', 'Confirmed'),
+        ('inquiry', 'Inquiry'),
+        ('pending', 'Pending Speaker Response'),
+        ('accepted', 'Accepted by Speaker'),
+        ('declined', 'Declined by Speaker'),
+        ('confirmed', 'Confirmed Booking'),
         ('completed', 'Completed'),
         ('cancelled', 'Cancelled'),
     ]
-    
+
     EVENT_TYPE_CHOICES = [
         ('conference', 'Conference'),
         ('workshop', 'Workshop'),
@@ -220,19 +373,20 @@ class Event(models.Model):
         ('training', 'Training Session'),
         ('other', 'Other'),
     ]
-    
+
     URGENCY_CHOICES = [
         ('low', 'Low'),
         ('medium', 'Medium'),
         ('high', 'High'),
     ]
-    
+
     # Basic Information
     title = models.CharField(max_length=200)
     description = models.TextField()
     speaker = models.ForeignKey(Speaker, on_delete=models.CASCADE, related_name='events')
-    
-    # Organizer Information
+    host = models.ForeignKey('Host', on_delete=models.CASCADE, related_name='booking_requests', null=True, blank=True)
+
+    # Organizer Information (kept for backward compatibility)
     organizer_name = models.CharField(max_length=100)
     organizer_email = models.EmailField()
     organizer_company = models.CharField(max_length=100, blank=True)
@@ -242,25 +396,57 @@ class Event(models.Model):
     event_date = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField()
     location = models.CharField(max_length=300)
+    venue_details = models.TextField(blank=True, help_text="Detailed venue information")
     event_type = models.CharField(max_length=20, choices=EVENT_TYPE_CHOICES)
     audience = models.CharField(max_length=200)
     audience_size = models.PositiveIntegerField()
-    
+
     # Requirements and Budget
     requirements = models.TextField(blank=True)
+    special_requests = models.TextField(blank=True, help_text="Special requests from host")
     budget_min = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     budget_max = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    
+
+    # Booking Flow - Pricing Negotiation
+    requested_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Host's proposed budget"
+    )
+    quoted_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Speaker's counter-offer price"
+    )
+    final_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Agreed final price"
+    )
+
     # Status and Metadata
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='pending')
     urgency = models.CharField(max_length=10, choices=URGENCY_CHOICES, default='medium')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     # Response tracking
     responded_at = models.DateTimeField(null=True, blank=True)
     response_notes = models.TextField(blank=True)
-    
+    declined_reason = models.TextField(blank=True, help_text="Reason for declining (if applicable)")
+    counter_offer_notes = models.TextField(blank=True, help_text="Notes about counter-offer")
+
+    # Completion tracking (Phase 3)
+    completed_at = models.DateTimeField(null=True, blank=True, help_text="When event was marked complete")
+    completion_notes = models.TextField(blank=True, help_text="Notes added when completing event")
+    marked_complete_by = models.CharField(max_length=10, blank=True, help_text="Who marked it complete: 'host' or 'speaker'")
+
     class Meta:
         ordering = ['-created_at']
     
@@ -302,23 +488,40 @@ class Payment(models.Model):
         ('failed', 'Failed'),
         ('refunded', 'Refunded'),
     ]
-    
+
+    PAYMENT_METHOD_CHOICES = [
+        ('razorpay', 'Razorpay'),
+        ('bank_transfer', 'Bank Transfer'),
+        ('cash', 'Cash'),
+        ('other', 'Other'),
+    ]
+
     event = models.OneToOneField(Event, on_delete=models.CASCADE, related_name='payment')
     amount = models.DecimalField(max_digits=10, decimal_places=2)
-    currency = models.CharField(max_length=3, default='USD')
+    currency = models.CharField(max_length=3, default='INR')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
-    
+
     # Payment processing details
-    payment_method = models.CharField(max_length=50, blank=True)
-    transaction_id = models.CharField(max_length=100, blank=True)
+    payment_method = models.CharField(max_length=50, choices=PAYMENT_METHOD_CHOICES, default='razorpay', blank=True)
+    transaction_id = models.CharField(max_length=100, blank=True, help_text="General transaction reference")
     payment_date = models.DateTimeField(null=True, blank=True)
-    
+
+    # Razorpay integration (Phase 3)
+    razorpay_order_id = models.CharField(max_length=100, blank=True, help_text="Razorpay order ID")
+    razorpay_payment_id = models.CharField(max_length=100, blank=True, help_text="Razorpay payment ID")
+    razorpay_signature = models.CharField(max_length=255, blank=True, help_text="Razorpay signature for verification")
+
+    # Additional tracking
+    paid_by = models.ForeignKey('Host', on_delete=models.SET_NULL, null=True, blank=True, related_name='payments_made')
+    paid_to = models.ForeignKey('Speaker', on_delete=models.SET_NULL, null=True, blank=True, related_name='payments_received')
+    notes = models.TextField(blank=True, help_text="Internal notes about payment")
+
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     def __str__(self):
-        return f"Payment for {self.event.title} - ${self.amount}"
+        return f"Payment for {self.event.title} - ₹{self.amount}"
 
 
 class Conversation(models.Model):
@@ -370,12 +573,21 @@ class EventRating(models.Model):
     """Rating and feedback for completed events"""
     event = models.OneToOneField(Event, on_delete=models.CASCADE, related_name='rating')
     speaker = models.ForeignKey(Speaker, on_delete=models.CASCADE, related_name='event_ratings')
-    organizer_name = models.CharField(max_length=100)
+    host = models.ForeignKey('Host', on_delete=models.CASCADE, related_name='ratings_given', null=True, blank=True)  # Phase 3
+    organizer_name = models.CharField(max_length=100)  # Kept for backward compatibility
+
+    # Rating details
     rating = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     feedback = models.TextField(blank=True)
     would_recommend = models.BooleanField(default=True)
+
+    # Detailed ratings (Phase 3)
+    communication_rating = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)], null=True, blank=True)
+    content_quality_rating = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)], null=True, blank=True)
+    professionalism_rating = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)], null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     def __str__(self):
         return f"{self.event.title} - {self.rating}/5 stars"
 
@@ -448,6 +660,51 @@ class PendingUser(models.Model):
 
     def __str__(self):
         return f"{self.email} - {self.user_type}"
+
+
+class Notification(models.Model):
+    """In-app notifications for users"""
+    NOTIFICATION_TYPE_CHOICES = [
+        ('booking_request', 'Booking Request'),
+        ('booking_response', 'Booking Response'),
+        ('message', 'New Message'),
+        ('payment', 'Payment Update'),
+        ('event_reminder', 'Event Reminder'),
+        ('rating', 'New Rating'),
+        ('approval', 'Account Approval'),
+        ('system', 'System Notification'),
+    ]
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    notification_type = models.CharField(max_length=30, choices=NOTIFICATION_TYPE_CHOICES)
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    link = models.CharField(max_length=500, blank=True, help_text="URL to navigate to when clicked")
+
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    # Additional metadata for complex notifications
+    metadata = models.JSONField(default=dict, blank=True, help_text="Additional notification data")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', '-created_at']),
+            models.Index(fields=['recipient', 'is_read']),
+        ]
+
+    def __str__(self):
+        return f"{self.recipient.email} - {self.title}"
+
+    def mark_as_read(self):
+        """Mark notification as read"""
+        if not self.is_read:
+            self.is_read = True
+            self.read_at = timezone.now()
+            self.save()
 
 
 class ContactSubmission(models.Model):

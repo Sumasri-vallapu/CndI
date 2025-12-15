@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ENDPOINTS } from '../utils/api';
+import { authService } from '../utils/authService';
 
 const HostLogin: React.FC = () => {
   const navigate = useNavigate();
@@ -11,6 +12,36 @@ const HostLogin: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [existingUser, setExistingUser] = useState<{
+    userType: string;
+    name: string;
+  } | null>(null);
+
+  useEffect(() => {
+    // Check if user is already logged in
+    const currentUser = authService.getCurrentUser();
+
+    if (currentUser) {
+      const { user, userType } = currentUser;
+      setExistingUser({
+        userType: userType,
+        name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email
+      });
+    }
+  }, []);
+
+  const handleLogout = () => {
+    authService.logout();
+    setExistingUser(null);
+  };
+
+  const handleGoToDashboard = () => {
+    if (existingUser?.userType === 'host') {
+      navigate('/host/dashboard');
+    } else if (existingUser?.userType === 'speaker') {
+      navigate('/speaker/dashboard');
+    }
+  };
 
   const handleInputChange = (field: 'email' | 'password', value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -49,7 +80,10 @@ const HostLogin: React.FC = () => {
         localStorage.setItem('access_token', data.access);
         localStorage.setItem('refresh_token', data.refresh);
         localStorage.setItem('user', JSON.stringify(data.user));
+        // Store the actual user_type from backend (can be 'host', 'speaker', or 'both')
         localStorage.setItem('userType', data.user.user_type);
+        // Store that they logged in as host (for dashboard preference)
+        localStorage.setItem('loginAs', 'host');
 
         navigate('/host/dashboard');
       } else {
@@ -105,6 +139,43 @@ const HostLogin: React.FC = () => {
               Sign in to find and book speakers for your events
             </p>
           </div>
+
+          {/* Already Logged In Alert */}
+          {existingUser && (
+            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 sm:p-6 border border-white/20 mb-6">
+              <div className="text-center space-y-4">
+                <div className="bg-blue-500/20 border border-blue-500/30 rounded-xl p-4">
+                  <p className="text-white text-base font-semibold mb-2">
+                    You're already logged in as {existingUser.userType === 'host' ? 'Host' : 'Speaker'}
+                  </p>
+                  <p className="text-white/80 text-sm">
+                    {existingUser.name}
+                  </p>
+                </div>
+
+                {existingUser.userType === 'speaker' && (
+                  <p className="text-white text-sm">
+                    Do you want to logout and login as Host?
+                  </p>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={handleGoToDashboard}
+                    className="flex-1 h-10 bg-white text-black text-sm font-medium rounded-lg hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-white transition-colors duration-200"
+                  >
+                    Go to {existingUser.userType === 'host' ? 'Host' : 'Speaker'} Dashboard
+                  </button>
+                  <button
+                    onClick={handleLogout}
+                    className="flex-1 h-10 bg-red-500/80 text-white text-sm font-medium rounded-lg hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors duration-200"
+                  >
+                    Logout & Continue
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Login Form */}
           <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 sm:p-6 border border-white/20">

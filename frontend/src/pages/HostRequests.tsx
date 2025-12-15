@@ -19,139 +19,59 @@ import {
   Check,
   TrendingUp,
   AlertCircle,
-  Home
+  Home,
+  Loader2
 } from 'lucide-react';
-
-interface SpeakingRequest {
-  id: number;
-  organizerName: string;
-  organizerEmail: string;
-  organizerCompany: string;
-  eventTitle: string;
-  eventDescription: string;
-  eventDate: string;
-  eventTime: string;
-  eventDuration: string;
-  location: string;
-  eventType: string;
-  audience: string;
-  audienceSize: number;
-  budget: string;
-  requirements: string;
-  status: 'pending' | 'accepted' | 'declined' | 'completed';
-  requestDate: string;
-  urgency: 'low' | 'medium' | 'high';
-}
+import { Event, hostApi } from '../utils/hostApi';
 
 const HostRequests: React.FC = () => {
   const navigate = useNavigate();
-  const [requests, setRequests] = useState<SpeakingRequest[]>([
-    {
-      id: 1,
-      organizerName: "Michael Chen",
-      organizerEmail: "michael.chen@techsummit.com",
-      organizerCompany: "Tech Summit 2024",
-      eventTitle: "AI in Healthcare: Future Perspectives",
-      eventDescription: "A comprehensive discussion on how artificial intelligence is transforming healthcare delivery, from diagnostics to personalized treatment plans.",
-      eventDate: "2024-09-15",
-      eventTime: "2:00 PM",
-      eventDuration: "45 minutes",
-      location: "San Francisco Convention Center",
-      eventType: "Conference Keynote",
-      audience: "Healthcare professionals, tech leaders",
-      audienceSize: 500,
-      budget: "$5,000 - $7,500",
-      requirements: "Wireless microphone, presentation clicker, stage lighting",
-      status: 'pending',
-      requestDate: "2024-09-01",
-      urgency: 'high'
-    },
-    {
-      id: 2,
-      organizerName: "Dr. Jennifer Martinez",
-      organizerEmail: "j.martinez@ucsf.edu",
-      organizerCompany: "University of California San Francisco",
-      eventTitle: "Innovation in Medical Technology",
-      eventDescription: "A presentation for medical students on the latest innovations in medical technology and their impact on patient care.",
-      eventDate: "2024-09-22",
-      eventTime: "10:00 AM",
-      eventDuration: "60 minutes",
-      location: "UCSF Parnassus Campus",
-      eventType: "Educational Seminar",
-      audience: "Medical students, faculty",
-      audienceSize: 150,
-      budget: "$2,000 - $3,000",
-      requirements: "Projector, microphone, Q&A session",
-      status: 'accepted',
-      requestDate: "2024-08-28",
-      urgency: 'medium'
-    },
-    {
-      id: 3,
-      organizerName: "Sarah Thompson",
-      organizerEmail: "sarah@healthleaders.org",
-      organizerCompany: "Healthcare Leaders Forum",
-      eventTitle: "Digital Transformation in Medicine",
-      eventDescription: "Exploring how digital technologies are revolutionizing healthcare operations and patient experiences.",
-      eventDate: "2024-10-05",
-      eventTime: "3:30 PM",
-      eventDuration: "30 minutes",
-      location: "Virtual Event",
-      eventType: "Panel Discussion",
-      audience: "Healthcare executives",
-      audienceSize: 300,
-      budget: "$3,500 - $5,000",
-      requirements: "High-quality camera, stable internet, quiet environment",
-      status: 'pending',
-      requestDate: "2024-08-30",
-      urgency: 'low'
-    },
-    {
-      id: 4,
-      organizerName: "Robert Kim",
-      organizerEmail: "rkim@medtech-expo.com",
-      organizerCompany: "MedTech Expo 2024",
-      eventTitle: "The Future of Telemedicine",
-      eventDescription: "Discussing the evolution of telemedicine and its role in making healthcare more accessible.",
-      eventDate: "2024-08-20",
-      eventTime: "11:00 AM",
-      eventDuration: "40 minutes",
-      location: "Los Angeles Convention Center",
-      eventType: "Workshop",
-      audience: "Healthcare providers, patients",
-      audienceSize: 200,
-      budget: "$4,000 - $6,000",
-      requirements: "Interactive presentation setup, wireless mic",
-      status: 'completed',
-      requestDate: "2024-08-01",
-      urgency: 'medium'
-    }
-  ]);
-
-  const [filteredRequests, setFilteredRequests] = useState<SpeakingRequest[]>(requests);
+  const [requests, setRequests] = useState<Event[]>([]);
+  const [filteredRequests, setFilteredRequests] = useState<Event[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [selectedRequest, setSelectedRequest] = useState<SpeakingRequest | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<Event | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
+  // Load booking requests on mount and when status filter changes
+  useEffect(() => {
+    loadBookingRequests();
+  }, [statusFilter]);
+
+  const loadBookingRequests = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      // Pass status filter to backend (send undefined if 'all' to get all requests)
+      const statusParam = statusFilter === 'all' ? undefined : statusFilter;
+      const data = await hostApi.getBookingRequests(statusParam);
+      setRequests(data);
+      setFilteredRequests(data);
+    } catch (err: any) {
+      console.error('Error loading booking requests:', err);
+      setError(err.response?.data?.error || 'Failed to load booking requests');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Frontend search filtering (searches across multiple fields)
   useEffect(() => {
     let filtered = requests;
 
     if (searchTerm) {
       filtered = filtered.filter(request =>
-        request.eventTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        request.organizerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        request.organizerCompany.toLowerCase().includes(searchTerm.toLowerCase())
+        request.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        request.speaker_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        request.location.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(request => request.status === statusFilter);
-    }
-
     setFilteredRequests(filtered);
-  }, [searchTerm, statusFilter, requests]);
+  }, [searchTerm, requests]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -172,13 +92,7 @@ const HostRequests: React.FC = () => {
     }
   };
 
-  const handleStatusUpdate = (requestId: number, newStatus: 'accepted' | 'declined') => {
-    setRequests(prev => prev.map(request =>
-      request.id === requestId ? { ...request, status: newStatus } : request
-    ));
-  };
-
-  const viewRequestDetails = (request: SpeakingRequest) => {
+  const viewRequestDetails = (request: Event) => {
     setSelectedRequest(request);
     setShowDetails(true);
   };
@@ -220,28 +134,8 @@ const HostRequests: React.FC = () => {
                 <Home className="w-5 h-5" />
               </Link>
             </div>
-            <h1 className="text-3xl md:text-4xl font-black text-white mb-2">Speaking Requests</h1>
-            <p className="text-white/80">Manage and respond to your speaking opportunities</p>
-          </div>
-
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pb-5">
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-              <div className="text-white/70 text-xs mb-1">Total Requests</div>
-              <div className="text-xl font-black text-white">{stats.total}</div>
-            </div>
-            <div className="bg-yellow-500/20 backdrop-blur-sm rounded-lg p-3 border border-yellow-500/30">
-              <div className="text-yellow-200 text-xs mb-1">Pending</div>
-              <div className="text-xl font-black text-yellow-100">{stats.pending}</div>
-            </div>
-            <div className="bg-green-500/20 backdrop-blur-sm rounded-lg p-3 border border-green-500/30">
-              <div className="text-green-200 text-xs mb-1">Accepted</div>
-              <div className="text-xl font-black text-green-100">{stats.accepted}</div>
-            </div>
-            <div className="bg-blue-500/20 backdrop-blur-sm rounded-lg p-3 border border-blue-500/30">
-              <div className="text-blue-200 text-xs mb-1">Completed</div>
-              <div className="text-xl font-black text-blue-100">{stats.completed}</div>
-            </div>
+            <h1 className="text-3xl md:text-4xl font-black text-white mb-2">Booking Requests</h1>
+            <p className="text-white/80">View and manage your speaker booking requests</p>
           </div>
         </div>
       </div>
@@ -254,17 +148,17 @@ const HostRequests: React.FC = () => {
               <Search className="w-5 h-5 absolute left-4 top-1/2 transform -translate-y-1/2 text-white/60" />
               <input
                 type="text"
-                placeholder="Search by event, organizer, or company..."
+                placeholder="Search by event title, speaker, or location..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-12 pr-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl text-white placeholder:text-white/60 focus:bg-white/30 focus:border-white/50 focus:outline-none transition-all"
               />
             </div>
             {/* Custom Dropdown */}
-            <div className="relative">
+            <div className="relative w-full sm:w-56">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="w-full sm:w-56 px-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl flex items-center justify-between hover:bg-white/30 transition-all duration-200 focus:outline-none focus:border-white/50"
+                className="w-full px-4 py-3 bg-white/20 border-2 border-white/30 rounded-xl flex items-center justify-between hover:bg-white/30 transition-all duration-200 focus:outline-none focus:border-white/50"
               >
                 <div className="flex items-center space-x-2">
                   <Filter className="w-4 h-4 text-white/80" />
@@ -285,12 +179,12 @@ const HostRequests: React.FC = () => {
                 <>
                   {/* Backdrop */}
                   <div
-                    className="fixed inset-0 z-10"
+                    className="fixed inset-0 z-[9998]"
                     onClick={() => setShowDropdown(false)}
                   />
 
                   {/* Dropdown List */}
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-[#1e3a4a] border-2 border-white/20 rounded-xl shadow-2xl z-20 overflow-hidden">
+                  <div className="absolute top-full left-0 right-0 sm:left-auto sm:right-0 sm:w-64 mt-2 bg-[#1e3a4a] border-2 border-white/20 rounded-xl shadow-2xl z-[9999] overflow-hidden max-h-96 overflow-y-auto">
                     {statusOptions.map((option) => (
                       <button
                         key={option.value}
@@ -322,7 +216,23 @@ const HostRequests: React.FC = () => {
 
         {/* Request Cards */}
         <div className="space-y-4">
-          {filteredRequests.map((request) => {
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-12 h-12 text-white animate-spin" />
+            </div>
+          ) : error ? (
+            <div className="bg-red-500/20 backdrop-blur-sm rounded-xl p-8 text-center shadow-lg border border-red-500/30">
+              <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-400" />
+              <h3 className="text-xl font-black text-white mb-2">Error Loading Requests</h3>
+              <p className="text-white/80 text-sm mb-4">{error}</p>
+              <button
+                onClick={loadBookingRequests}
+                className="px-6 py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-100 transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : filteredRequests.map((request) => {
             const urgency = getUrgencyBadge(request.urgency);
             return (
               <div key={request.id} className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
@@ -330,7 +240,7 @@ const HostRequests: React.FC = () => {
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
                       <div className="flex items-center flex-wrap gap-2 mb-2">
-                        <h3 className="text-lg md:text-xl font-black text-gray-900">{request.eventTitle}</h3>
+                        <h3 className="text-lg md:text-xl font-black text-gray-900">{request.title}</h3>
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${getStatusColor(request.status)}`}>
                           {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                         </span>
@@ -341,7 +251,7 @@ const HostRequests: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <p className="text-gray-600 mb-3 leading-relaxed text-sm">{request.eventDescription}</p>
+                      <p className="text-gray-600 mb-3 leading-relaxed text-sm">{request.description}</p>
                     </div>
                   </div>
 
@@ -353,8 +263,8 @@ const HostRequests: React.FC = () => {
                           <Building className="w-3.5 h-3.5 text-white" />
                         </div>
                         <div>
-                          <div className="text-xs text-gray-500">Company</div>
-                          <div className="font-bold text-gray-900 text-sm">{request.organizerCompany}</div>
+                          <div className="text-xs text-gray-500">Speaker</div>
+                          <div className="font-bold text-gray-900 text-sm">{request.speaker_name}</div>
                         </div>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -363,7 +273,7 @@ const HostRequests: React.FC = () => {
                         </div>
                         <div>
                           <div className="text-xs text-gray-500">Date</div>
-                          <div className="font-bold text-gray-900 text-sm">{new Date(request.eventDate).toLocaleDateString()}</div>
+                          <div className="font-bold text-gray-900 text-sm">{new Date(request.event_date).toLocaleDateString()}</div>
                         </div>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -381,7 +291,7 @@ const HostRequests: React.FC = () => {
                         </div>
                         <div>
                           <div className="text-xs text-gray-500">Audience</div>
-                          <div className="font-bold text-gray-900 text-sm">{request.audienceSize} attendees</div>
+                          <div className="font-bold text-gray-900 text-sm">{request.audience_size} attendees</div>
                         </div>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -389,8 +299,8 @@ const HostRequests: React.FC = () => {
                           <Clock className="w-3.5 h-3.5 text-white" />
                         </div>
                         <div>
-                          <div className="text-xs text-gray-500">Time & Duration</div>
-                          <div className="font-bold text-gray-900 text-sm">{request.eventTime} • {request.eventDuration}</div>
+                          <div className="text-xs text-gray-500">Duration</div>
+                          <div className="font-bold text-gray-900 text-sm">{request.duration_minutes} minutes</div>
                         </div>
                       </div>
                       <div className="flex items-center space-x-2">
@@ -399,7 +309,7 @@ const HostRequests: React.FC = () => {
                         </div>
                         <div>
                           <div className="text-xs text-gray-500">Budget</div>
-                          <div className="font-bold text-gray-900 text-sm">{request.budget}</div>
+                          <div className="font-bold text-gray-900 text-sm">{request.budget_range || `$${request.budget_min} - $${request.budget_max}`}</div>
                         </div>
                       </div>
                     </div>
@@ -407,7 +317,7 @@ const HostRequests: React.FC = () => {
 
                   <div className="flex items-center justify-between pt-3 border-t border-gray-200">
                     <div className="text-xs text-gray-600">
-                      Requested by <span className="font-bold text-gray-900">{request.organizerName}</span> on {new Date(request.requestDate).toLocaleDateString()}
+                      Sent to <span className="font-bold text-gray-900">{request.speaker_name}</span> on {new Date(request.created_at).toLocaleDateString()}
                     </div>
                     <div className="flex items-center space-x-2">
                       <button
@@ -417,24 +327,13 @@ const HostRequests: React.FC = () => {
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
                       </button>
-                      {request.status === 'pending' && (
-                        <>
-                          <button
-                            onClick={() => handleStatusUpdate(request.id, 'accepted')}
-                            className="flex items-center space-x-1.5 px-3 py-1.5 bg-green-600 text-white hover:bg-green-700 rounded-lg font-bold transition-all transform hover:-translate-y-0.5 shadow-lg text-sm"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <span>Accept</span>
-                          </button>
-                          <button
-                            onClick={() => handleStatusUpdate(request.id, 'declined')}
-                            className="flex items-center space-x-1.5 px-3 py-1.5 bg-red-600 text-white hover:bg-red-700 rounded-lg font-bold transition-all transform hover:-translate-y-0.5 shadow-lg text-sm"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>Decline</span>
-                          </button>
-                        </>
-                      )}
+                      <button
+                        onClick={() => navigate(`/host/booking/${request.id}`)}
+                        className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#27465C] text-white hover:bg-[#1e3a4a] rounded-lg font-bold transition-all shadow-lg text-sm"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Details</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -442,17 +341,25 @@ const HostRequests: React.FC = () => {
             );
           })}
 
-          {filteredRequests.length === 0 && (
+          {!loading && !error && filteredRequests.length === 0 && (
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-8 text-center shadow-lg border border-white/20">
               <div className="w-16 h-16 mx-auto mb-4 bg-white/20 rounded-full flex items-center justify-center">
                 <MessageSquare className="w-8 h-8 text-white" />
               </div>
-              <h3 className="text-xl font-black text-white mb-2">No requests found</h3>
-              <p className="text-white/80 text-sm">
+              <h3 className="text-xl font-black text-white mb-2">No booking requests found</h3>
+              <p className="text-white/80 text-sm mb-4">
                 {searchTerm || statusFilter !== 'all'
                   ? "No requests match your current filters. Try adjusting your search."
-                  : "You don't have any speaking requests yet. They'll appear here when you receive them."}
+                  : "You haven't sent any booking requests yet. Find speakers and send your first request!"}
               </p>
+              {!searchTerm && statusFilter === 'all' && (
+                <button
+                  onClick={() => navigate('/find-speaker')}
+                  className="mt-4 px-6 py-3 bg-white text-black font-bold rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  Find Speakers
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -474,8 +381,8 @@ const HostRequests: React.FC = () => {
 
             <div className="p-5 space-y-4">
               <div>
-                <h3 className="text-xl font-black text-gray-900 mb-2">{selectedRequest.eventTitle}</h3>
-                <p className="text-gray-600 leading-relaxed text-sm">{selectedRequest.eventDescription}</p>
+                <h3 className="text-xl font-black text-gray-900 mb-2">{selectedRequest.title}</h3>
+                <p className="text-gray-600 leading-relaxed text-sm">{selectedRequest.description}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -489,14 +396,14 @@ const HostRequests: React.FC = () => {
                       <Calendar className="w-3.5 h-3.5 mr-2 text-blue-600 mt-0.5" />
                       <div>
                         <div className="text-gray-500 text-xs">Date</div>
-                        <div className="font-bold text-gray-900 text-sm">{new Date(selectedRequest.eventDate).toLocaleDateString()}</div>
+                        <div className="font-bold text-gray-900 text-sm">{new Date(selectedRequest.event_date).toLocaleDateString()}</div>
                       </div>
                     </div>
                     <div className="flex items-start">
                       <Clock className="w-3.5 h-3.5 mr-2 text-blue-600 mt-0.5" />
                       <div>
-                        <div className="text-gray-500 text-xs">Time & Duration</div>
-                        <div className="font-bold text-gray-900 text-sm">{selectedRequest.eventTime} • {selectedRequest.eventDuration}</div>
+                        <div className="text-gray-500 text-xs">Duration</div>
+                        <div className="font-bold text-gray-900 text-sm">{selectedRequest.duration_minutes} minutes</div>
                       </div>
                     </div>
                     <div className="flex items-start">
@@ -510,7 +417,7 @@ const HostRequests: React.FC = () => {
                       <Users className="w-3.5 h-3.5 mr-2 text-blue-600 mt-0.5" />
                       <div>
                         <div className="text-gray-500 text-xs">Audience Size</div>
-                        <div className="font-bold text-gray-900 text-sm">{selectedRequest.audienceSize} attendees</div>
+                        <div className="font-bold text-gray-900 text-sm">{selectedRequest.audience_size} attendees</div>
                       </div>
                     </div>
                   </div>
@@ -519,20 +426,18 @@ const HostRequests: React.FC = () => {
                 <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
                   <h4 className="font-black text-gray-900 mb-3 flex items-center space-x-2 text-sm">
                     <Building className="w-4 h-4 text-purple-600" />
-                    <span>Organizer Information</span>
+                    <span>Speaker Information</span>
                   </h4>
                   <div className="space-y-2 text-xs">
                     <div>
-                      <div className="text-gray-500 text-xs mb-1">Name</div>
-                      <div className="font-bold text-gray-900 text-sm">{selectedRequest.organizerName}</div>
+                      <div className="text-gray-500 text-xs mb-1">Speaker</div>
+                      <div className="font-bold text-gray-900 text-sm">{selectedRequest.speaker_name}</div>
                     </div>
                     <div>
-                      <div className="text-gray-500 text-xs mb-1">Email</div>
-                      <div className="font-bold text-gray-900 text-sm">{selectedRequest.organizerEmail}</div>
-                    </div>
-                    <div>
-                      <div className="text-gray-500 text-xs mb-1">Company</div>
-                      <div className="font-bold text-gray-900 text-sm">{selectedRequest.organizerCompany}</div>
+                      <div className="text-gray-500 text-xs mb-1">Status</div>
+                      <div className={`inline-flex px-2 py-1 rounded-full text-xs font-bold ${getStatusColor(selectedRequest.status)}`}>
+                        {selectedRequest.status.charAt(0).toUpperCase() + selectedRequest.status.slice(1)}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -546,11 +451,11 @@ const HostRequests: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div>
                     <div className="text-gray-500 text-xs mb-1">Event Type</div>
-                    <div className="font-bold text-gray-900 text-sm">{selectedRequest.eventType}</div>
+                    <div className="font-bold text-gray-900 text-sm">{selectedRequest.event_type}</div>
                   </div>
                   <div>
                     <div className="text-gray-500 text-xs mb-1">Budget</div>
-                    <div className="font-bold text-gray-900 text-sm">{selectedRequest.budget}</div>
+                    <div className="font-bold text-gray-900 text-sm">{selectedRequest.budget_range || `$${selectedRequest.budget_min} - $${selectedRequest.budget_max}`}</div>
                   </div>
                   <div className="md:col-span-2">
                     <div className="text-gray-500 text-xs mb-1">Target Audience</div>
@@ -569,30 +474,21 @@ const HostRequests: React.FC = () => {
                 </div>
               )}
 
-              {selectedRequest.status === 'pending' && (
-                <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2 pt-3 border-t border-gray-200">
-                  <button
-                    onClick={() => {
-                      handleStatusUpdate(selectedRequest.id, 'accepted');
-                      setShowDetails(false);
-                    }}
-                    className="flex-1 bg-green-600 text-white font-black py-3 px-5 rounded-lg hover:bg-green-700 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-1 shadow-lg text-sm"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Accept Request</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      handleStatusUpdate(selectedRequest.id, 'declined');
-                      setShowDetails(false);
-                    }}
-                    className="flex-1 bg-red-600 text-white font-black py-3 px-5 rounded-lg hover:bg-red-700 flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-1 shadow-lg text-sm"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    <span>Decline Request</span>
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2 pt-3 border-t border-gray-200">
+                <button
+                  onClick={() => navigate(`/host/booking/${selectedRequest.id}`)}
+                  className="flex-1 bg-[#27465C] text-white font-black py-3 px-5 rounded-lg hover:bg-[#1e3a4a] flex items-center justify-center space-x-2 transition-all transform hover:-translate-y-1 shadow-lg text-sm"
+                >
+                  <Eye className="w-4 h-4" />
+                  <span>View Full Details</span>
+                </button>
+                <button
+                  onClick={() => setShowDetails(false)}
+                  className="px-6 py-3 bg-gray-200 text-gray-900 font-bold rounded-lg hover:bg-gray-300 transition-colors text-sm"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

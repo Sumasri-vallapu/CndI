@@ -80,6 +80,12 @@ const SendSpeakerRequest: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showEventValidation, setShowEventValidation] = useState(false);
+  const [showOrganizerValidation, setShowOrganizerValidation] = useState(false);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+  const [speakerAvailability, setSpeakerAvailability] = useState<any[]>([]);
+  const [loadingAvailability, setLoadingAvailability] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
 
   const eventTypes = [
     { value: 'conference', label: 'Conference' },
@@ -117,6 +123,45 @@ const SendSpeakerRequest: React.FC = () => {
     fetchSpeaker();
   }, [speakerId]);
 
+  const fetchSpeakerAvailability = async () => {
+    if (!speakerId) return;
+
+    try {
+      setLoadingAvailability(true);
+      const startDate = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+      const endDate = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
+
+      const response = await fetch(
+        `${ENDPOINTS.SPEAKER_AVAILABILITY_BY_ID(parseInt(speakerId))}?start_date=${startDate.toISOString().split('T')[0]}&end_date=${endDate.toISOString().split('T')[0]}`
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        setSpeakerAvailability(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching availability:', error);
+    } finally {
+      setLoadingAvailability(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showCalendarModal) {
+      fetchSpeakerAvailability();
+    }
+  }, [showCalendarModal, calendarMonth]);
+
+  const handleDateSelect = (date: string) => {
+    handleInputChange('eventDate', date);
+    setShowCalendarModal(false);
+  };
+
+  const isDateAvailable = (date: string): boolean => {
+    const slot = speakerAvailability.find(s => s.date === date);
+    return slot ? slot.is_available : true; // Default to available if not specified
+  };
+
   const handleInputChange = (field: keyof EventRequest, value: string | number) => {
     setEventRequest(prev => ({
       ...prev,
@@ -126,13 +171,171 @@ const SendSpeakerRequest: React.FC = () => {
 
   const validateEventStep = () => {
     const { title, description, eventDate, eventTime, location, audience, audienceSize } = eventRequest;
-    return title.trim() && description.trim() && eventDate && eventTime && 
-           location.trim() && audience.trim() && audienceSize > 0;
+    // Backend: CharField(max_length=200), TextField(), CharField(max_length=300), CharField(max_length=200), PositiveIntegerField()
+    return title.trim().length > 0 && title.trim().length <= 200 &&
+           description.trim().length > 0 &&
+           eventDate &&
+           eventTime &&
+           location.trim().length > 0 && location.trim().length <= 300 &&
+           audience.trim().length > 0 && audience.trim().length <= 200 &&
+           audienceSize > 0;
   };
 
   const validateOrganizerStep = () => {
     const { organizerName, organizerEmail, organizerCompany } = eventRequest;
-    return organizerName.trim() && organizerEmail.trim() && organizerCompany.trim();
+    // Backend: CharField(max_length=100), EmailField(), CharField(max_length=100, blank=True)
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return organizerName.trim().length > 0 && organizerName.trim().length <= 100 &&
+           emailRegex.test(organizerEmail) &&
+           organizerCompany.trim().length <= 100; // blank=True, so not required but has max
+  };
+
+  const getFieldError = (field: keyof EventRequest): string | null => {
+    if (!showEventValidation && !showOrganizerValidation) return null;
+
+    switch (field) {
+      case 'title':
+        // Backend: CharField(max_length=200) - required
+        if (!eventRequest.title.trim()) return 'Event title is required';
+        if (eventRequest.title.length > 200) return 'Maximum 200 characters allowed';
+        return null;
+      case 'description':
+        // Backend: TextField() - required, no max length
+        if (!eventRequest.description.trim()) return 'Description is required';
+        return null;
+      case 'eventDate':
+        // Backend: DateTimeField() - required
+        return !eventRequest.eventDate ? 'Event date is required' : null;
+      case 'eventTime':
+        // Backend: part of DateTimeField() - required
+        return !eventRequest.eventTime ? 'Start time is required' : null;
+      case 'location':
+        // Backend: CharField(max_length=300) - required
+        if (!eventRequest.location.trim()) return 'Location is required';
+        if (eventRequest.location.length > 300) return 'Maximum 300 characters allowed';
+        return null;
+      case 'audience':
+        // Backend: CharField(max_length=200) - required
+        if (!eventRequest.audience.trim()) return 'Target audience is required';
+        if (eventRequest.audience.length > 200) return 'Maximum 200 characters allowed';
+        return null;
+      case 'audienceSize':
+        // Backend: PositiveIntegerField() - required, must be positive
+        if (!eventRequest.audienceSize || eventRequest.audienceSize <= 0) {
+          return 'Must be greater than 0';
+        }
+        return null;
+      case 'organizerName':
+        // Backend: CharField(max_length=100) - required
+        if (!eventRequest.organizerName.trim()) return 'Your name is required';
+        if (eventRequest.organizerName.length > 100) return 'Maximum 100 characters allowed';
+        return null;
+      case 'organizerEmail':
+        // Backend: EmailField() - required
+        if (!eventRequest.organizerEmail.trim()) return 'Email is required';
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(eventRequest.organizerEmail)) return 'Invalid email format';
+        return null;
+      case 'organizerCompany':
+        // Backend: CharField(max_length=100, blank=True) - optional but has max
+        if (eventRequest.organizerCompany.length > 100) return 'Maximum 100 characters allowed';
+        return null;
+      default:
+        return null;
+    }
+  };
+
+  const handleContinueEventStep = () => {
+    if (validateEventStep()) {
+      setCurrentStep('organizer');
+      setShowEventValidation(false);
+    } else {
+      setShowEventValidation(true);
+    }
+  };
+
+  const handleContinueOrganizerStep = () => {
+    if (validateOrganizerStep()) {
+      setCurrentStep('review');
+      setShowOrganizerValidation(false);
+    } else {
+      setShowOrganizerValidation(true);
+    }
+  };
+
+  const getDaysInMonth = (date: Date) => {
+    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  };
+
+  const getFirstDayOfMonth = (date: Date) => {
+    return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+  };
+
+  const formatDate = (date: Date) => {
+    return date.toISOString().split('T')[0];
+  };
+
+  const navigateMonth = (direction: 'prev' | 'next') => {
+    setCalendarMonth(prev => {
+      const newMonth = new Date(prev);
+      if (direction === 'prev') {
+        newMonth.setMonth(prev.getMonth() - 1);
+      } else {
+        newMonth.setMonth(prev.getMonth() + 1);
+      }
+      return newMonth;
+    });
+  };
+
+  const renderCalendarDays = () => {
+    const daysInMonth = getDaysInMonth(calendarMonth);
+    const firstDay = getFirstDayOfMonth(calendarMonth);
+    const days = [];
+    const today = new Date();
+    const todayString = formatDate(today);
+
+    // Empty cells for days before the first day of the month
+    for (let i = 0; i < firstDay; i++) {
+      days.push(<div key={`empty-${i}`} className="h-12 w-12"></div>);
+    }
+
+    // Days of the month
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day);
+      const dateString = formatDate(date);
+      const isPast = new Date(dateString) < new Date(todayString);
+      const isAvailable = isDateAvailable(dateString);
+      const isSelected = eventRequest.eventDate === dateString;
+
+      let className = "h-12 w-12 flex items-center justify-center text-sm rounded-md transition-all font-medium ";
+
+      if (isPast) {
+        className += "text-gray-400 cursor-not-allowed bg-gray-50 ";
+      } else if (isSelected) {
+        className += "bg-[#27465C] text-white font-semibold ring-2 ring-offset-2 ring-[#27465C] cursor-pointer ";
+      } else if (isAvailable) {
+        className += "bg-emerald-50 text-emerald-700 border border-emerald-500/30 hover:bg-emerald-100 hover:border-emerald-500 cursor-pointer ";
+      } else {
+        className += "bg-slate-100 text-slate-600 border border-slate-400/30 hover:bg-slate-200 hover:border-slate-400 cursor-pointer ";
+      }
+
+      days.push(
+        <div
+          key={day}
+          className={className}
+          onClick={() => {
+            if (!isPast) {
+              handleDateSelect(dateString);
+            }
+          }}
+          title={isPast ? 'Past date' : isAvailable ? 'Available - Click to select' : 'Unavailable'}
+        >
+          <span>{day}</span>
+        </div>
+      );
+    }
+
+    return days;
   };
 
   const sendRequest = async () => {
@@ -325,15 +528,29 @@ const SendSpeakerRequest: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-black mb-2">
-                    Event Title *
+                    Event Title * <span className="text-xs text-gray-500">(max 200 characters)</span>
                   </label>
                   <input
                     type="text"
                     value={eventRequest.title}
                     onChange={(e) => handleInputChange('title', e.target.value)}
                     placeholder="Enter event title"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    maxLength={200}
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('title')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('title') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('title')}
+                    </p>
+                  )}
+                  <p className={`mt-1 text-xs ${eventRequest.title.length > 180 ? 'text-orange-600' : 'text-gray-500'}`}>
+                    {eventRequest.title.length}/200 characters
+                  </p>
                 </div>
 
                 <div>
@@ -360,15 +577,28 @@ const SendSpeakerRequest: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-black mb-2">
-                  Event Description *
+                  Event Description * <span className="text-xs text-gray-500">(no character limit)</span>
                 </label>
                 <textarea
                   value={eventRequest.description}
                   onChange={(e) => handleInputChange('description', e.target.value)}
                   placeholder="Describe the event, topics to be covered, and objectives"
                   rows={4}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                  className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                    getFieldError('description')
+                      ? 'border-red-500 focus:border-red-500'
+                      : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                  }`}
                 />
+                {getFieldError('description') && (
+                  <p className="mt-1 text-xs text-red-600 flex items-center">
+                    <AlertCircle className="w-3 h-3 mr-1" />
+                    {getFieldError('description')}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-gray-500">
+                  {eventRequest.description.length} characters
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -376,13 +606,40 @@ const SendSpeakerRequest: React.FC = () => {
                   <label className="block text-sm font-medium text-black mb-2">
                     Event Date *
                   </label>
-                  <input
-                    type="date"
-                    value={eventRequest.eventDate}
-                    onChange={(e) => handleInputChange('eventDate', e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="date"
+                      value={eventRequest.eventDate}
+                      onChange={(e) => handleInputChange('eventDate', e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      className={`flex-1 px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                        getFieldError('eventDate')
+                          ? 'border-red-500 focus:border-red-500'
+                          : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCalendarModal(true)}
+                      className="px-3 py-2.5 bg-green-100 text-green-700 hover:bg-green-200 rounded-lg transition-colors flex items-center gap-1 text-sm font-medium"
+                      title="View speaker's availability calendar"
+                    >
+                      <Calendar className="w-4 h-4" />
+                      <span className="hidden md:inline">View</span>
+                    </button>
+                  </div>
+                  {getFieldError('eventDate') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('eventDate')}
+                    </p>
+                  )}
+                  {eventRequest.eventDate && !isDateAvailable(eventRequest.eventDate) && (
+                    <p className="mt-1 text-xs text-orange-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      This speaker marked this date as unavailable
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -393,8 +650,18 @@ const SendSpeakerRequest: React.FC = () => {
                     type="time"
                     value={eventRequest.eventTime}
                     onChange={(e) => handleInputChange('eventTime', e.target.value)}
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('eventTime')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('eventTime') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('eventTime')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -424,29 +691,57 @@ const SendSpeakerRequest: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-black mb-2">
-                  Event Location *
+                  Event Location * <span className="text-xs text-gray-500">(max 300 characters)</span>
                 </label>
                 <input
                   type="text"
                   value={eventRequest.location}
                   onChange={(e) => handleInputChange('location', e.target.value)}
                   placeholder="e.g., San Francisco Convention Center, Virtual Event, etc."
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                  maxLength={300}
+                  className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                    getFieldError('location')
+                      ? 'border-red-500 focus:border-red-500'
+                      : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                  }`}
                 />
+                {getFieldError('location') && (
+                  <p className="mt-1 text-xs text-red-600 flex items-center">
+                    <AlertCircle className="w-3 h-3 mr-1" />
+                    {getFieldError('location')}
+                  </p>
+                )}
+                <p className={`mt-1 text-xs ${eventRequest.location.length > 270 ? 'text-orange-600' : 'text-gray-500'}`}>
+                  {eventRequest.location.length}/300 characters
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-black mb-2">
-                    Target Audience *
+                    Target Audience * <span className="text-xs text-gray-500">(max 200 characters)</span>
                   </label>
                   <input
                     type="text"
                     value={eventRequest.audience}
                     onChange={(e) => handleInputChange('audience', e.target.value)}
                     placeholder="e.g., Healthcare professionals, Tech leaders, Students"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    maxLength={200}
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('audience')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('audience') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('audience')}
+                    </p>
+                  )}
+                  <p className={`mt-1 text-xs ${eventRequest.audience.length > 180 ? 'text-orange-600' : 'text-gray-500'}`}>
+                    {eventRequest.audience.length}/200 characters
+                  </p>
                 </div>
 
                 <div>
@@ -458,8 +753,18 @@ const SendSpeakerRequest: React.FC = () => {
                     value={eventRequest.audienceSize}
                     onChange={(e) => handleInputChange('audienceSize', parseInt(e.target.value) || 0)}
                     min="1"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('audienceSize')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('audienceSize') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('audienceSize')}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -505,14 +810,23 @@ const SendSpeakerRequest: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => setCurrentStep('organizer')}
-                disabled={!validateEventStep()}
-                className="bg-[#27465C] text-white font-medium py-2 px-6 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                Continue
-              </button>
+            <div className="mt-6">
+              {showEventValidation && !validateEventStep() && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-800 font-medium flex items-center">
+                    <AlertCircle className="w-4 h-4 mr-2" />
+                    Please fill in all required fields correctly before continuing
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  onClick={handleContinueEventStep}
+                  className="bg-[#27465C] text-white font-medium py-2 px-6 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  Continue
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -526,15 +840,25 @@ const SendSpeakerRequest: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-black mb-2">
-                    Your Name *
+                    Your Name * <span className="text-xs text-gray-500">(min 2 characters)</span>
                   </label>
                   <input
                     type="text"
                     value={eventRequest.organizerName}
                     onChange={(e) => handleInputChange('organizerName', e.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('organizerName')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('organizerName') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('organizerName')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -546,23 +870,43 @@ const SendSpeakerRequest: React.FC = () => {
                     value={eventRequest.organizerEmail}
                     onChange={(e) => handleInputChange('organizerEmail', e.target.value)}
                     placeholder="Enter your email address"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('organizerEmail')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('organizerEmail') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('organizerEmail')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-black mb-2">
-                    Organization/Company *
+                    Organization/Company * <span className="text-xs text-gray-500">(min 2 characters)</span>
                   </label>
                   <input
                     type="text"
                     value={eventRequest.organizerCompany}
                     onChange={(e) => handleInputChange('organizerCompany', e.target.value)}
                     placeholder="Enter organization name"
-                    className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#27465C] focus:border-[#27465C] transition-all duration-200 hover:border-gray-300"
+                    className={`w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-[#27465C] transition-all duration-200 ${
+                      getFieldError('organizerCompany')
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-gray-200 focus:border-[#27465C] hover:border-gray-300'
+                    }`}
                   />
+                  {getFieldError('organizerCompany') && (
+                    <p className="mt-1 text-xs text-red-600 flex items-center">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {getFieldError('organizerCompany')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -580,20 +924,29 @@ const SendSpeakerRequest: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-between">
-              <button
-                onClick={() => setCurrentStep('event')}
-                className="bg-gray-300 text-gray-700 font-medium py-2 px-6 rounded-lg hover:bg-gray-400 transition-colors"
-              >
-                Back
-              </button>
-              <button
-                onClick={() => setCurrentStep('review')}
-                disabled={!validateOrganizerStep()}
-                className="bg-[#27465C] text-white font-medium py-2 px-6 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                Review Request
-              </button>
+            <div className="mt-6">
+              {showOrganizerValidation && !validateOrganizerStep() && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-800 font-medium flex items-center">
+                    <AlertCircle className="w-4 h-4 mr-2" />
+                    Please fill in all required fields correctly before continuing
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <button
+                  onClick={() => setCurrentStep('event')}
+                  className="bg-gray-300 text-gray-700 font-medium py-2 px-6 rounded-lg hover:bg-gray-400 transition-colors"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={handleContinueOrganizerStep}
+                  className="bg-[#27465C] text-white font-medium py-2 px-6 rounded-lg hover:bg-[#1e3a4a] transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  Review Request
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -757,6 +1110,98 @@ const SendSpeakerRequest: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Calendar Modal */}
+      {showCalendarModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowCalendarModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-black text-gray-900">
+                {speaker?.user_name}'s Availability
+              </h3>
+              <button
+                onClick={() => setShowCalendarModal(false)}
+                className="text-gray-500 hover:text-gray-700 transition-colors"
+              >
+                <span className="sr-only">Close</span>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {loadingAvailability ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-[#27465C]" />
+              </div>
+            ) : (
+              <>
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="text-lg font-bold text-gray-900">
+                      {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                    </h4>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => navigateMonth('prev')}
+                        className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => navigateMonth('next')}
+                        className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Legend */}
+                  <div className="flex flex-wrap items-center gap-6 mb-6 text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3.5 h-3.5 bg-emerald-50 border border-emerald-500 rounded-sm"></div>
+                      <span className="text-gray-700">Available</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3.5 h-3.5 bg-slate-100 border border-slate-400 rounded-sm"></div>
+                      <span className="text-gray-700">Unavailable</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3.5 h-3.5 bg-[#27465C] rounded-sm"></div>
+                      <span className="text-gray-700">Selected</span>
+                    </div>
+                  </div>
+
+                  {/* Day headers */}
+                  <div className="grid grid-cols-7 gap-1 mb-2">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                      <div key={day} className="h-10 flex items-center justify-center text-sm font-semibold text-gray-600">
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Calendar grid */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {renderCalendarDays()}
+                  </div>
+                </div>
+
+                <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                  <p className="text-sm text-gray-700">
+                    <span className="font-semibold">Tip:</span> Click on an available date to select it for your event.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

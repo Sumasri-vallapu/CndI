@@ -262,6 +262,37 @@ class AuthService {
   }
 
   /**
+   * Logout user - clears all authentication data
+   */
+  logout(): void {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('userType');
+  }
+
+  /**
+   * Get current user data from localStorage
+   */
+  getCurrentUser(): { user: any; userType: string } | null {
+    const userStr = localStorage.getItem('user');
+    const userType = localStorage.getItem('userType');
+    const token = localStorage.getItem('access_token');
+
+    if (!token || !userStr || !userType) {
+      return null;
+    }
+
+    try {
+      const user = JSON.parse(userStr);
+      return { user, userType };
+    } catch (err) {
+      console.error('Failed to parse user data:', err);
+      return null;
+    }
+  }
+
+  /**
    * Check if user is authenticated
    */
   isAuthenticated(): boolean {

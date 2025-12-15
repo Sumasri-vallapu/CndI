@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check Auth Status</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #27465C;
+            border-bottom: 3px solid #27465C;
+            padding-bottom: 10px;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+        .error {
+            background: #fee;
+            border-left: 4px solid #f00;
+            color: #c00;
+        }
+        .success {
+            background: #efe;
+            border-left: 4px solid #0f0;
+            color: #060;
+        }
+        .warning {
+            background: #ffc;
+            border-left: 4px solid #ff0;
+            color: #660;
+        }
+        pre {
+            background: #f8f8f8;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            border: 1px solid #ddd;
+        }
+        button {
+            background: #27465C;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #1e3a4a;
+        }
+        .fix-button {
+            background: #28a745;
+        }
+        .fix-button:hover {
+            background: #218838;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Authentication Status Checker</h1>
+
+        <div id="status"></div>
+
+        <h2>LocalStorage Data:</h2>
+        <pre id="data"></pre>
+
+        <div id="actions"></div>
+    </div>
+
+    <script>
+        const statusDiv = document.getElementById('status');
+        const dataDiv = document.getElementById('data');
+        const actionsDiv = document.getElementById('actions');
+
+        // Get all auth-related data from localStorage
+        const authData = {
+            access_token: localStorage.getItem('access_token'),
+            refresh_token: localStorage.getItem('refresh_token'),
+            userType: localStorage.getItem('userType'),
+            userRole: localStorage.getItem('userRole'),
+            user: localStorage.getItem('user'),
+            loginAs: localStorage.getItem('loginAs')
+        };
+
+        // Display the data
+        dataDiv.textContent = JSON.stringify(authData, null, 2);
+
+        // Analyze the status
+        let statusHTML = '';
+        let hasIssue = false;
+
+        if (!authData.access_token) {
+            statusHTML += '<div class="status error">❌ NO ACCESS TOKEN - You are not logged in!</div>';
+            hasIssue = true;
+        } else {
+            statusHTML += '<div class="status success">✅ Access token found</div>';
+        }
+
+        if (!authData.userType && !authData.userRole) {
+            statusHTML += '<div class="status error">❌ NO USER TYPE - This is why messages redirects to login!</div>';
+            statusHTML += '<div class="status warning">⚠️ The ProtectedRoute component needs userType to be set</div>';
+            hasIssue = true;
+        } else {
+            const userType = authData.userType || authData.userRole;
+            statusHTML += `<div class="status success">✅ User type: ${userType}</div>`;
+        }
+
+        if (!authData.user) {
+            statusHTML += '<div class="status error">❌ NO USER DATA - User object missing</div>';
+            hasIssue = true;
+        } else {
+            try {
+                const user = JSON.parse(authData.user);
+                statusHTML += `<div class="status success">✅ User data: ${user.email}</div>`;
+            } catch {
+                statusHTML += '<div class="status error">❌ USER DATA CORRUPTED - Cannot parse JSON</div>';
+                hasIssue = true;
+            }
+        }
+
+        statusDiv.innerHTML = statusHTML;
+
+        // Add action buttons
+        if (hasIssue) {
+            if (authData.access_token && !authData.userType && !authData.userRole && authData.user) {
+                // Has token and user but no userType - can fix
+                actionsDiv.innerHTML = `
+                    <h2>Quick Fix:</h2>
+                    <p>You have a valid login but userType is missing. Click below to fix:</p>
+                    <button class="fix-button" onclick="quickFix()">🔧 Fix UserType Issue</button>
+                    <button onclick="location.reload()">🔄 Refresh Page</button>
+                `;
+            } else {
+                actionsDiv.innerHTML = `
+                    <h2>Action Required:</h2>
+                    <p>Please log in again to fix the issue.</p>
+                    <button onclick="logout()">🚪 Clear Data & Logout</button>
+                    <a href="/host-login"><button>🔑 Go to Host Login</button></a>
+                `;
+            }
+        } else {
+            actionsDiv.innerHTML = `
+                <div class="status success">
+                    <h2>✅ Everything looks good!</h2>
+                    <p>Your authentication is properly configured.</p>
+                </div>
+                <a href="/host/dashboard"><button>📊 Go to Dashboard</button></a>
+                <a href="/host/messages"><button>💬 Go to Messages</button></a>
+            `;
+        }
+
+        function quickFix() {
+            try {
+                const user = JSON.parse(localStorage.getItem('user'));
+                if (user.is_host && user.is_speaker) {
+                    localStorage.setItem('userType', 'both');
+                } else if (user.is_host) {
+                    localStorage.setItem('userType', 'host');
+                } else if (user.is_speaker) {
+                    localStorage.setItem('userType', 'speaker');
+                }
+                alert('✅ UserType fixed! Click OK to reload.');
+                location.reload();
+            } catch (e) {
+                alert('❌ Could not fix automatically. Please log in again.');
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            alert('All data cleared. Please log in again.');
+            window.location.href = '/host-login';
+        }
+    </script>
+</body>
+</html>

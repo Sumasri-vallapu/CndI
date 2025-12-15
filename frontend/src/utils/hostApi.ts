@@ -230,12 +230,12 @@ export const hostApi = {
 
   // Host Profile
   async getHostProfile(): Promise<any> {
-    const response = await api.get('/hosts/me/');
+    const response = await api.get('/host/profile/');
     return response.data;
   },
 
   async updateHostProfile(profileData: any): Promise<any> {
-    const response = await api.patch('/hosts/me/', profileData);
+    const response = await api.put('/host/profile/', profileData);
     return response.data;
   },
 
@@ -251,6 +251,119 @@ export const hostApi = {
     const response = await api.post('/create-event-rating/', ratingData);
     return response.data;
   },
+
+  // ==================== BOOKING REQUEST FUNCTIONS (PHASE 2) ====================
+
+  // Create booking request
+  async createBookingRequest(bookingData: {
+    speaker_id: number;
+    title: string;
+    description: string;
+    event_date: string;
+    duration_minutes: number;
+    location: string;
+    venue_details?: string;
+    event_type: string;
+    audience: string;
+    audience_size: number;
+    requirements?: string;
+    special_requests?: string;
+    requested_price?: number;
+    budget_min?: number;
+    budget_max?: number;
+    urgency?: string;
+  }): Promise<any> {
+    const response = await api.post('/bookings/create/', bookingData);
+    return response.data;
+  },
+
+  // Get all booking requests sent by host
+  async getBookingRequests(status?: string): Promise<Event[]> {
+    const params = status ? { status } : {};
+    const response = await api.get('/bookings/host/requests/', { params });
+    return response.data;
+  },
+
+  // Get booking details
+  async getBookingDetails(eventId: number): Promise<Event> {
+    const response = await api.get(`/bookings/${eventId}/`);
+    return response.data;
+  },
+
+  // Confirm booking (after speaker accepts)
+  async confirmBooking(eventId: number): Promise<any> {
+    const response = await api.post(`/bookings/${eventId}/confirm/`);
+    return response.data;
+  },
+
+  // Cancel booking
+  async cancelBooking(eventId: number, reason?: string): Promise<any> {
+    const response = await api.post(`/bookings/${eventId}/cancel/`, {
+      cancellation_reason: reason,
+    });
+    return response.data;
+  },
+
+  // ==================== PHASE 3: POST-BOOKING MANAGEMENT ====================
+
+  // Mark event as completed
+  async markEventComplete(eventId: number, completionNotes?: string): Promise<any> {
+    const response = await api.post(`/events/${eventId}/complete/`, {
+      completion_notes: completionNotes
+    });
+    return response.data;
+  },
+
+  // Get payment details for an event
+  async getEventPayment(eventId: number): Promise<Payment> {
+    const response = await api.get(`/events/${eventId}/payment/`);
+    return response.data;
+  },
+
+  // Create payment record for an event
+  async createEventPayment(eventId: number, paymentMethod: string = 'razorpay', notes?: string): Promise<Payment> {
+    const response = await api.post(`/events/${eventId}/payment/`, {
+      payment_method: paymentMethod,
+      notes
+    });
+    return response.data;
+  },
+
+  // Verify Razorpay payment
+  async verifyRazorpayPayment(
+    paymentId: number,
+    razorpayOrderId: string,
+    razorpayPaymentId: string,
+    razorpaySignature: string
+  ): Promise<any> {
+    const response = await api.post(`/payments/${paymentId}/verify-razorpay/`, {
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      razorpay_signature: razorpaySignature
+    });
+    return response.data;
+  },
+
+  // Submit rating for a completed event
+  async submitEventRating(
+    eventId: number,
+    rating: number,
+    feedback?: string,
+    wouldRecommend?: boolean,
+    communicationRating?: number,
+    contentQualityRating?: number,
+    professionalismRating?: number
+  ): Promise<any> {
+    const response = await api.post(`/events/${eventId}/rate/`, {
+      rating,
+      feedback,
+      would_recommend: wouldRecommend,
+      communication_rating: communicationRating,
+      content_quality_rating: contentQualityRating,
+      professionalism_rating: professionalismRating
+    });
+    return response.data;
+  }
 };
 
 // Error handling utility

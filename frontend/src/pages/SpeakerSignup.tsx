@@ -177,6 +177,10 @@ const SpeakerSignup: React.FC = () => {
         setError('Please enter a username');
         return false;
       }
+      if (formData.username.length > 50) {
+        setError('Username must be 50 characters or less');
+        return false;
+      }
       if (!/^[a-zA-Z0-9_]+$/.test(formData.username)) {
         setError('Username can only contain letters, numbers, and underscores');
         return false;
@@ -198,6 +202,37 @@ const SpeakerSignup: React.FC = () => {
     if (currentStep === 2) {
       if (!formData.firstName || !formData.lastName) {
         setError('Please fill in all required fields');
+        return false;
+      }
+      if (formData.firstName.length > 30) {
+        setError('First name must be 30 characters or less');
+        return false;
+      }
+      if (formData.lastName.length > 30) {
+        setError('Last name must be 30 characters or less');
+        return false;
+      }
+      if (formData.phone && formData.phone.length > 15) {
+        setError('Phone number must be 15 characters or less');
+        return false;
+      }
+      if (formData.location && formData.location.length > 200) {
+        setError('Location must be 200 characters or less');
+        return false;
+      }
+    }
+
+    if (currentStep === 3) {
+      if (formData.bio && formData.bio.length > 1000) {
+        setError('Bio must be 1000 characters or less');
+        return false;
+      }
+      if (formData.website && !/^https?:\/\/.+/.test(formData.website)) {
+        setError('Website must be a valid URL (starting with http:// or https://)');
+        return false;
+      }
+      if (formData.linkedin && !/^https?:\/\/.+/.test(formData.linkedin)) {
+        setError('LinkedIn profile must be a valid URL (starting with http:// or https://)');
         return false;
       }
     }
@@ -338,8 +373,9 @@ const SpeakerSignup: React.FC = () => {
               onChange={(e) => handleInputChange('username', e.target.value.toLowerCase())}
               placeholder="Choose a unique username"
               className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
+              maxLength={50}
             />
-            <p className="text-xs text-white/70">This will be used for messaging. Letters, numbers, and underscores only.</p>
+            <p className="text-xs text-white/70">Letters, numbers, and underscores only. Max 50 characters. ({formData.username.length}/50)</p>
           </div>
 
           <div className="space-y-3">
@@ -421,7 +457,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('firstName', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="Enter your first name"
+            maxLength={30}
           />
+          <p className="text-xs text-white/70">{formData.firstName.length}/30 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -431,7 +469,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('lastName', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="Enter your last name"
+            maxLength={30}
           />
+          <p className="text-xs text-white/70">{formData.lastName.length}/30 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -441,7 +481,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('phone', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="+91 98765 43210"
+            maxLength={15}
           />
+          <p className="text-xs text-white/70">Max 15 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -451,7 +493,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('location', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="City, Country"
+            maxLength={200}
           />
+          <p className="text-xs text-white/70">{formData.location.length}/200 characters</p>
         </div>
 
         <div className="space-y-2 sm:col-span-2">
@@ -500,7 +544,9 @@ const SpeakerSignup: React.FC = () => {
             rows={4}
             className="w-full px-4 py-3 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-base text-white placeholder:text-white/70 resize-none"
             placeholder="Tell us about your background, achievements, and what makes you a great speaker..."
+            maxLength={1000}
           />
+          <p className="text-xs text-white/70">{formData.bio.length}/1000 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -510,7 +556,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('website', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="https://yourwebsite.com"
+            type="url"
           />
+          <p className="text-xs text-white/70">Must start with http:// or https://</p>
         </div>
 
         <div className="space-y-2">
@@ -520,7 +568,9 @@ const SpeakerSignup: React.FC = () => {
             onChange={(e) => handleInputChange('linkedin', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="https://linkedin.com/in/yourprofile"
+            type="url"
           />
+          <p className="text-xs text-white/70">Must start with http:// or https://</p>
         </div>
 
         <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl p-6">

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>You Received a New Review - Connect & Inspire</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fa; }
+        .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); }
+        .header { background: linear-gradient(135deg, #ffc107 0%, #ffa000 100%); color: #ffffff; text-align: center; padding: 40px 20px; }
+        .logo { font-size: 36px; font-weight: bold; margin-bottom: 10px; }
+        .tagline { font-size: 14px; opacity: 0.9; }
+        .content { padding: 40px 30px; }
+        h1 { color: #ffc107; font-size: 28px; margin: 0 0 20px 0; text-align: center; }
+        .message { color: #555555; font-size: 16px; line-height: 1.6; margin-bottom: 30px; }
+        .rating-box { background-color: #fff3cd; border: 2px solid #ffc107; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center; }
+        .stars { font-size: 32px; color: #ffc107; margin: 10px 0; }
+        .rating-number { font-size: 24px; font-weight: bold; color: #856404; }
+        .review-text { background-color: #f8f9fa; border-left: 4px solid #ffc107; padding: 20px; margin: 20px 0; border-radius: 4px; font-style: italic; color: #555; }
+        .button { display: inline-block; background: linear-gradient(135deg, #ffc107 0%, #ffa000 100%); color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 6px; font-weight: 600; text-align: center; margin: 10px 0; }
+        .button-container { text-align: center; margin: 30px 0; }
+        .footer { background-color: #f8f9fa; padding: 30px; text-align: center; color: #6c757d; font-size: 14px; }
+        .footer-links { margin: 15px 0; }
+        .footer-links a { color: #27465C; text-decoration: none; margin: 0 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">C&I</div>
+            <div class="tagline">Connect and Inspire</div>
+        </div>
+        <div class="content">
+            <h1>⭐ You Received a New Review!</h1>
+            <div class="message">
+                <p>Hello <strong>{{ speaker_name }}</strong>,</p>
+                <p>Great news! <strong>{{ host_name }}</strong> just left a review for your event: <strong>{{ event_title }}</strong></p>
+            </div>
+            <div class="rating-box">
+                <div class="stars">
+                    {% for i in range(rating|int) %}⭐{% endfor %}
+                </div>
+                <div class="rating-number">{{ rating }}/5 Stars</div>
+            </div>
+            {% if feedback %}
+            <div class="review-text">
+                <p>"{{ feedback }}"</p>
+                <p style="text-align: right; font-style: normal; font-weight: 600; color: #856404; margin-top: 10px;">
+                    — {{ host_name }}
+                </p>
+            </div>
+            {% endif %}
+            {% if would_recommend %}
+            <div class="message" style="text-align: center;">
+                <p style="color: #28a745; font-weight: 600;">✅ This host would recommend you to others!</p>
+            </div>
+            {% endif %}
+            <div class="message">
+                <p>Reviews like this help build your reputation and attract more event organizers. Keep up the excellent work!</p>
+            </div>
+            <div class="button-container">
+                <a href="{{ profile_url }}" class="button">View Your Profile</a>
+            </div>
+        </div>
+        <div class="footer">
+            <p>This is an automated message from Connect & Inspire.</p>
+            <div class="footer-links">
+                <a href="{{ base_url }}">Visit Website</a> |
+                <a href="{{ dashboard_url }}">Dashboard</a>
+            </div>
+            <p style="margin-top: 15px; color: #999; font-size: 12px;">© 2024 Connect & Inspire. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>

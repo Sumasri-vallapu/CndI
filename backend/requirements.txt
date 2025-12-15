@@ -17,6 +17,11 @@ psycopg2-binary==2.9.9
 # Utilities
 Pillow==10.1.0
 python-dateutil==2.8.2
+cloudinary==1.36.0
+icalendar==5.0.11
+
+# Payment Processing
+razorpay==1.4.1
 
 # Monitoring & Error Tracking (optional)
 # sentry-sdk==1.39.1

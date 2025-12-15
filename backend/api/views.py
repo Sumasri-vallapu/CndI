@@ -82,8 +82,8 @@ class SpeakerListView(generics.ListAPIView):
     permission_classes = [AllowAny]  # Allow public access to browse speakers
 
     def get_queryset(self):
-        # Only show approved speakers to the public
-        queryset = Speaker.objects.filter(approval_status='approved')
+        # Only show approved and published speakers to the public
+        queryset = Speaker.objects.filter(approval_status='approved', profile_status='published')
 
         # Search across name, expertise, and bio
         search = self.request.query_params.get('search', None)
@@ -221,6 +221,22 @@ class EventListCreateView(generics.ListCreateAPIView):
             queryset = queryset.filter(status=status_filter)
 
         return queryset
+
+    def perform_create(self, serializer):
+        """Override to send email notification after creating event"""
+        from .services import BookingEmailService
+
+        # Save the event
+        event = serializer.save()
+
+        # Send email notification to speaker with calendar invite
+        try:
+            BookingEmailService.send_booking_request_email(event)
+        except Exception as e:
+            # Log error but don't fail the request
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to send booking email for event {event.id}: {str(e)}")
 
 
 class EventDetailView(generics.RetrieveUpdateDestroyAPIView):

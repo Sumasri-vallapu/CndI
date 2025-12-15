@@ -177,6 +177,10 @@ const HostSignup: React.FC = () => {
         setError('Please enter a username');
         return false;
       }
+      if (formData.username.length > 50) {
+        setError('Username must be 50 characters or less');
+        return false;
+      }
       if (!/^[a-zA-Z0-9_]+$/.test(formData.username)) {
         setError('Username can only contain letters, numbers, and underscores');
         return false;
@@ -198,6 +202,22 @@ const HostSignup: React.FC = () => {
     if (currentStep === 2) {
       if (!formData.firstName || !formData.lastName) {
         setError('Please fill in all required fields');
+        return false;
+      }
+      if (formData.firstName.length > 30) {
+        setError('First name must be 30 characters or less');
+        return false;
+      }
+      if (formData.lastName.length > 30) {
+        setError('Last name must be 30 characters or less');
+        return false;
+      }
+      if (formData.phone && formData.phone.length > 15) {
+        setError('Phone number must be 15 characters or less');
+        return false;
+      }
+      if (formData.organization && formData.organization.length > 100) {
+        setError('Organization name must be 100 characters or less');
         return false;
       }
     }
@@ -338,8 +358,9 @@ const HostSignup: React.FC = () => {
               onChange={(e) => handleInputChange('username', e.target.value.toLowerCase())}
               placeholder="Choose a unique username"
               className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
+              maxLength={50}
             />
-            <p className="text-xs text-white/70">This will be used for messaging. Letters, numbers, and underscores only.</p>
+            <p className="text-xs text-white/70">Letters, numbers, and underscores only. Max 50 characters. ({formData.username.length}/50)</p>
           </div>
 
           <div className="space-y-2">
@@ -421,7 +442,9 @@ const HostSignup: React.FC = () => {
             onChange={(e) => handleInputChange('firstName', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="Enter your first name"
+            maxLength={30}
           />
+          <p className="text-xs text-white/70">{formData.firstName.length}/30 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -431,7 +454,9 @@ const HostSignup: React.FC = () => {
             onChange={(e) => handleInputChange('lastName', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="Enter your last name"
+            maxLength={30}
           />
+          <p className="text-xs text-white/70">{formData.lastName.length}/30 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -441,7 +466,9 @@ const HostSignup: React.FC = () => {
             onChange={(e) => handleInputChange('phone', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="+91 98765 43210"
+            maxLength={15}
           />
+          <p className="text-xs text-white/70">Max 15 characters</p>
         </div>
 
         <div className="space-y-2">
@@ -461,7 +488,9 @@ const HostSignup: React.FC = () => {
             onChange={(e) => handleInputChange('organization', e.target.value)}
             className="w-full h-10 px-3 py-2 border-2 border-white/30 bg-white/20 backdrop-blur-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-white focus:border-white transition-colors duration-200 text-sm text-white placeholder:text-white/70"
             placeholder="Your organization name"
+            maxLength={100}
           />
+          <p className="text-xs text-white/70">{formData.organization.length}/100 characters</p>
         </div>
 
         <div className="space-y-2 sm:col-span-2">

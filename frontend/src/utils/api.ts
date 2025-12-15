@@ -52,10 +52,33 @@ export const ENDPOINTS = {
   // Event endpoints
   EVENTS: `${BASE_URL}/events/`,
   EVENT_DETAIL: (id: number) => `${BASE_URL}/events/${id}/`,
+  SPEAKER_EVENTS: `${BASE_URL}/speaker/events/`,
 
   // Message endpoints
   MESSAGES: `${BASE_URL}/messages/`,
   MESSAGE_DETAIL: (id: number) => `${BASE_URL}/messages/${id}/`,
   MARK_MESSAGE_READ: (id: number) => `${BASE_URL}/mark-message-read/${id}/`,
+
+  // Dashboard endpoints
+  HOST_DASHBOARD: `${BASE_URL}/host/dashboard/`,
+  SPEAKER_DASHBOARD: `${BASE_URL}/speaker/dashboard/`,
+
+  // Availability endpoints
+  SPEAKER_AVAILABILITY: `${BASE_URL}/speaker/availability/`,
+  SPEAKER_AVAILABILITY_BY_ID: (id: number) => `${BASE_URL}/speaker/${id}/availability/`,
+  UPDATE_AVAILABILITY: `${BASE_URL}/speaker/availability/update/`,
+  BULK_UPDATE_AVAILABILITY: `${BASE_URL}/speaker/availability/bulk-update/`,
+
+  // Payment endpoints
+  PAYMENTS: `${BASE_URL}/payments/`,
+  CREATE_RAZORPAY_ORDER: `${BASE_URL}/razorpay/create-order/`,
+  VERIFY_RAZORPAY_PAYMENT: `${BASE_URL}/razorpay/verify-payment/`,
+
+  // Notification endpoints
+  NOTIFICATIONS: `${BASE_URL}/notifications/`,
+  NOTIFICATIONS_UNREAD_COUNT: `${BASE_URL}/notifications/unread-count/`,
+  MARK_NOTIFICATION_READ: (id: number) => `${BASE_URL}/notifications/${id}/read/`,
+  MARK_ALL_NOTIFICATIONS_READ: `${BASE_URL}/notifications/mark-all-read/`,
+  DELETE_NOTIFICATION: (id: number) => `${BASE_URL}/notifications/${id}/delete/`,
 
 } as const; 

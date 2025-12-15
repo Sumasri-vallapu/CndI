@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: #27465C;
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .content {
+            background: #ffffff;
+            padding: 30px 20px;
+            border: 1px solid #e0e0e0;
+        }
+        .event-details {
+            background: #f5f7fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .detail-row {
+            display: flex;
+            margin: 12px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #27465C;
+            min-width: 140px;
+        }
+        .detail-value {
+            color: #333;
+        }
+        .cta-button {
+            display: inline-block;
+            background: #49a741;
+            color: white;
+            padding: 14px 32px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .cta-button:hover {
+            background: #3e9238;
+        }
+        .footer {
+            background: #f5f7fa;
+            padding: 20px;
+            text-align: center;
+            border-radius: 0 0 8px 8px;
+            font-size: 14px;
+            color: #666;
+        }
+        .calendar-note {
+            background: #e8f5e9;
+            border-left: 4px solid #49a741;
+            padding: 12px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎤 New Speaking Request!</h1>
+        <p style="margin: 10px 0 0 0; font-size: 16px;">You have received a new event booking request</p>
+    </div>
+
+    <div class="content">
+        <p>Dear <strong>{{ speaker_name }}</strong>,</p>
+
+        <p>Great news! <strong>{{ organizer_name }}</strong> from <strong>{{ organizer_company }}</strong> has requested you as a speaker for their upcoming event.</p>
+
+        <div class="event-details">
+            <h2 style="margin-top: 0; color: #27465C; font-size: 20px;">📋 Event Details</h2>
+
+            <div class="detail-row">
+                <div class="detail-label">Event Title:</div>
+                <div class="detail-value"><strong>{{ event_title }}</strong></div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Event Type:</div>
+                <div class="detail-value">{{ event_type }}</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Date & Time:</div>
+                <div class="detail-value">{{ event_date }} at {{ event_time }}</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Duration:</div>
+                <div class="detail-value">{{ duration }} minutes</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Location:</div>
+                <div class="detail-value">{{ location }}</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Audience:</div>
+                <div class="detail-value">{{ audience }} (~{{ audience_size }} people)</div>
+            </div>
+
+            <div class="detail-row">
+                <div class="detail-label">Budget:</div>
+                <div class="detail-value">${{ budget_min }} - ${{ budget_max }}</div>
+            </div>
+        </div>
+
+        <div style="margin: 20px 0;">
+            <strong style="color: #27465C;">Event Description:</strong>
+            <p style="margin: 10px 0; padding: 15px; background: #f9f9f9; border-radius: 6px;">{{ description }}</p>
+        </div>
+
+        {% if requirements %}
+        <div style="margin: 20px 0;">
+            <strong style="color: #27465C;">Special Requirements:</strong>
+            <p style="margin: 10px 0; padding: 15px; background: #fff3cd; border-radius: 6px;">{{ requirements }}</p>
+        </div>
+        {% endif %}
+
+        <div class="calendar-note">
+            <strong>📅 Calendar Invite Attached</strong>
+            <p style="margin: 5px 0 0 0; font-size: 14px;">A calendar invite (.ics file) is attached to this email. Add it to your calendar to save the event details.</p>
+        </div>
+
+        <div style="text-align: center;">
+            <a href="{{ dashboard_url }}" class="cta-button">View Request in Dashboard</a>
+        </div>
+
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+            <h3 style="color: #27465C; font-size: 18px;">Organizer Contact Information</h3>
+            <p><strong>Name:</strong> {{ organizer_name }}</p>
+            <p><strong>Email:</strong> <a href="mailto:{{ organizer_email }}">{{ organizer_email }}</a></p>
+            <p><strong>Company:</strong> {{ organizer_company }}</p>
+            {% if organizer_phone %}
+            <p><strong>Phone:</strong> {{ organizer_phone }}</p>
+            {% endif %}
+        </div>
+
+        <p style="margin-top: 30px; font-size: 14px; color: #666;">
+            Please log in to your Connect & Inspire dashboard to accept or decline this request. The organizer will be notified of your decision.
+        </p>
+    </div>
+
+    <div class="footer">
+        <p style="margin: 5px 0;"><strong>Connect & Inspire</strong></p>
+        <p style="margin: 5px 0;">Bringing speakers and organizers together</p>
+        <p style="margin: 15px 0 5px 0; font-size: 12px;">
+            This is an automated notification. Please do not reply to this email.
+        </p>
+    </div>
+</body>
+</html>

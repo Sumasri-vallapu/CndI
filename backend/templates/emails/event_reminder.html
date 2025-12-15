@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Reminder - Connect & Inspire</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fa; }
+        .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); }
+        .header { background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%); color: #ffffff; text-align: center; padding: 40px 20px; }
+        .logo { font-size: 36px; font-weight: bold; margin-bottom: 10px; }
+        .tagline { font-size: 14px; opacity: 0.9; }
+        .content { padding: 40px 30px; }
+        h1 { color: #ff9800; font-size: 28px; margin: 0 0 20px 0; text-align: center; }
+        .message { color: #555555; font-size: 16px; line-height: 1.6; margin-bottom: 30px; }
+        .event-details { background-color: #fff3cd; border-left: 4px solid #ff9800; padding: 20px; margin: 20px 0; border-radius: 4px; }
+        .detail-row { display: flex; margin-bottom: 12px; }
+        .detail-label { font-weight: 600; color: #856404; min-width: 140px; }
+        .detail-value { color: #856404; flex: 1; }
+        .button { display: inline-block; background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%); color: #ffffff !important; text-decoration: none; padding: 14px 32px; border-radius: 6px; font-weight: 600; text-align: center; margin: 10px 0; }
+        .button-container { text-align: center; margin: 30px 0; }
+        .footer { background-color: #f8f9fa; padding: 30px; text-align: center; color: #6c757d; font-size: 14px; }
+        .footer-links { margin: 15px 0; }
+        .footer-links a { color: #27465C; text-decoration: none; margin: 0 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">C&I</div>
+            <div class="tagline">Connect and Inspire</div>
+        </div>
+        <div class="content">
+            <h1>⏰ Event Reminder: Tomorrow!</h1>
+            <div class="message">
+                <p>Hello <strong>{{ recipient_name }}</strong>,</p>
+                <p>This is a friendly reminder that your event is happening <strong>tomorrow</strong>!</p>
+            </div>
+            <div class="event-details">
+                <div class="detail-row">
+                    <span class="detail-label">Event:</span>
+                    <span class="detail-value"><strong>{{ event_title }}</strong></span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Date & Time:</span>
+                    <span class="detail-value">{{ event_date }}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Location:</span>
+                    <span class="detail-value">{{ location }}</span>
+                </div>
+                {% if venue_details %}
+                <div class="detail-row">
+                    <span class="detail-label">Venue:</span>
+                    <span class="detail-value">{{ venue_details }}</span>
+                </div>
+                {% endif %}
+                <div class="detail-row">
+                    <span class="detail-label">{% if is_speaker %}Host{% else %}Speaker{% endif %}:</span>
+                    <span class="detail-value">{% if is_speaker %}{{ host_name }}{% else %}{{ speaker_name }}{% endif %}</span>
+                </div>
+            </div>
+            <div class="message">
+                <p><strong>Final checklist:</strong></p>
+                <ul>
+                    <li>✓ Confirm all logistics and venue details</li>
+                    <li>✓ Prepare any materials or presentations</li>
+                    <li>✓ Review event requirements</li>
+                    <li>✓ Arrive early to set up</li>
+                </ul>
+            </div>
+            <div class="button-container">
+                <a href="{{ dashboard_url }}" class="button">View Event Details</a>
+            </div>
+        </div>
+        <div class="footer">
+            <p>This is an automated reminder from Connect & Inspire.</p>
+            <div class="footer-links">
+                <a href="{{ base_url }}">Visit Website</a> |
+                <a href="{{ dashboard_url }}">Dashboard</a>
+            </div>
+            <p style="margin-top: 15px; color: #999; font-size: 12px;">© 2024 Connect & Inspire. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>

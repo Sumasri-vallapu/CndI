@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { ENDPOINTS } from '../utils/api';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MapPin, Globe, Star, Clock, Calendar, MessageSquare, Bookmark } from 'lucide-react';
 
 interface Speaker {
   id: number;
@@ -26,6 +26,7 @@ export default function SpeakerProfile() {
   const navigate = useNavigate();
   const { speakerId } = useParams<{ speakerId: string }>();
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
+  const [similarSpeakers, setSimilarSpeakers] = useState<Speaker[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -42,6 +43,23 @@ export default function SpeakerProfile() {
 
         const data = await response.json();
         setSpeaker(data);
+
+        // Fetch similar speakers with same expertise
+        if (data.expertise) {
+          try {
+            const similarResponse = await fetch(`${ENDPOINTS.SPEAKERS}?expertise=${data.expertise}`);
+            if (similarResponse.ok) {
+              const similarData = await similarResponse.json();
+              // Filter out current speaker and limit to 3
+              const filtered = (Array.isArray(similarData) ? similarData : similarData.results || [])
+                .filter((s: Speaker) => s.id !== data.id)
+                .slice(0, 3);
+              setSimilarSpeakers(filtered);
+            }
+          } catch (err) {
+            console.error('Error fetching similar speakers:', err);
+          }
+        }
       } catch (error) {
         console.error('Error fetching speaker:', error);
         setSpeaker(null);
@@ -55,7 +73,7 @@ export default function SpeakerProfile() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#27465C] flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#27465C] to-[#1e3a4a] flex items-center justify-center">
         <Loader2 className="w-12 h-12 text-white animate-spin" />
       </div>
     );
@@ -63,7 +81,7 @@ export default function SpeakerProfile() {
 
   if (!speaker) {
     return (
-      <div className="min-h-screen bg-[#27465C] flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#27465C] to-[#1e3a4a] flex items-center justify-center">
         <div className="text-white text-xl">Speaker not found</div>
       </div>
     );
@@ -71,36 +89,36 @@ export default function SpeakerProfile() {
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
-      <svg
+      <Star
         key={i}
-        className={`w-5 h-5 ${i < Math.floor(rating) ? 'text-yellow-400' : 'text-gray-400'}`}
-        fill="currentColor"
-        viewBox="0 0 20 20"
-      >
-        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-      </svg>
+        className={`w-5 h-5 ${i < Math.floor(rating) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
+      />
     ));
   };
 
   return (
-    <div className="min-h-screen bg-[#27465C] font-['Roboto']">
+    <div className="min-h-screen bg-gradient-to-br from-[#27465C] to-[#1e3a4a]">
       {/* Navigation */}
-      <nav className="w-full py-6 px-4 md:px-8 border-b border-white/10">
+      <nav className="w-full py-4 px-4 md:px-8 border-b border-white/10 bg-white/5 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="cursor-pointer" onClick={() => navigate('/')}>
-            <div className="text-white text-3xl font-black">C&I</div>
-            <div className="text-white text-sm">Connect and Inspire</div>
+          <div className="cursor-pointer flex items-center gap-3" onClick={() => navigate('/')}>
+            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
+              <span className="text-[#27465C] font-bold text-lg">C&I</span>
+            </div>
+            <div>
+              <div className="text-white text-lg font-bold">Connect & Inspire</div>
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate('/find-speaker')}
-              className="text-white hover:opacity-80 font-medium"
+              className="text-white/90 hover:text-white font-medium text-sm transition-colors"
             >
               ← Back to Search
             </button>
             <button
               onClick={() => navigate('/host-login')}
-              className="bg-white text-black px-4 py-1.5 rounded hover:bg-gray-100 transition-all font-medium text-sm"
+              className="bg-white text-[#27465C] px-5 py-2 rounded-lg hover:bg-gray-100 transition-all font-semibold text-sm shadow-lg"
             >
               Sign in
             </button>
@@ -108,187 +126,185 @@ export default function SpeakerProfile() {
         </div>
       </nav>
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Profile Header */}
-        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 border border-white/20 mb-8">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            {/* Profile Image */}
-            <div className="flex-shrink-0">
+      <div className="max-w-5xl mx-auto px-4 py-8">
+        {/* Profile Card */}
+        <div className="bg-white rounded-2xl shadow-2xl p-8 mb-6">
+          {/* Profile Photo - Centered */}
+          <div className="flex flex-col items-center">
+            {speaker.profile_image ? (
               <img
-                src={speaker.profile_image || '/img2.png'}
+                src={speaker.profile_image}
                 alt={speaker.user_name}
-                className="w-48 h-48 rounded-2xl object-cover shadow-xl"
+                className="w-32 h-32 rounded-full object-cover shadow-xl border-4 border-gray-100"
+                onError={(e) => {
+                  e.currentTarget.src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(speaker.user_name) + '&size=128&background=27465C&color=fff&bold=true';
+                }}
               />
-            </div>
-
-            {/* Profile Info */}
-            <div className="flex-1">
-              <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-6">
-                <div>
-                  <h1 className="text-3xl sm:text-4xl font-black text-white mb-2">{speaker.user_name}</h1>
-                  <h2 className="text-xl sm:text-2xl text-white/90 font-medium mb-2 capitalize">{speaker.expertise}</h2>
-                  <p className="text-white/80 mb-2">{speaker.industry}</p>
-                  <p className="text-white/70 mb-4 flex items-center gap-2">
-                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                    </svg>
-                    {speaker.location || 'Location not specified'}
-                  </p>
-
-                  {/* Rating */}
-                  <div className="flex items-center gap-2 mb-4">
-                    <div className="flex">{renderStars(speaker.average_rating)}</div>
-                    <span className="text-white font-medium">{speaker.average_rating.toFixed(1)}</span>
-                    <span className="text-white/70">(Rating)</span>
-                  </div>
-
-                  {/* Quick Stats */}
-                  <div className="flex flex-wrap gap-4 text-sm">
-                    <div className="bg-white/20 px-3 py-1 rounded-full">
-                      <span className="text-white">{speaker.experience_years}+ years experience</span>
-                    </div>
-                    {speaker.hourly_rate && (
-                      <div className="bg-white/20 px-3 py-1 rounded-full">
-                        <span className="text-white">${speaker.hourly_rate}/hour</span>
-                      </div>
-                    )}
-                    <div className={`px-3 py-1 rounded-full ${
-                      speaker.availability_status === 'available' ? 'bg-green-500/20 text-green-300' :
-                      speaker.availability_status === 'busy' ? 'bg-yellow-500/20 text-yellow-300' :
-                      'bg-red-500/20 text-red-300'
-                    }`}>
-                      <span className="capitalize">{speaker.availability_status}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex flex-col gap-4 min-w-[200px]">
-                  <button
-                    onClick={() => navigate(`/send-request/${speaker.id}`)}
-                    className="w-full bg-white text-black font-medium py-3 px-6 rounded-lg hover:bg-gray-100 transition-all duration-300 shadow-md"
-                  >
-                    Send Request
-                  </button>
-                  <button
-                    onClick={() => navigate(`/speaker/calendar/${speaker.id}`)}
-                    className="w-full bg-white/20 text-white border-2 border-white/30 hover:bg-white/30 hover:border-white/50 font-medium py-3 px-6 rounded-lg transition-all duration-300"
-                  >
-                    View Calendar
-                  </button>
-                  <button className="w-full bg-white/10 text-white border border-white/20 hover:bg-white/20 font-medium py-3 px-6 rounded-lg transition-all duration-300">
-                    Save Speaker
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* About */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 border border-white/20">
-              <h3 className="text-2xl font-black text-white mb-4">About</h3>
-              <p className="text-white/80 leading-relaxed">{speaker.bio}</p>
-            </div>
-
-            {/* Speaking Topics */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 border border-white/20">
-              <h3 className="text-2xl font-black text-white mb-4">Speaking Topics</h3>
-              <div className="flex flex-wrap gap-3">
-                {speaker.speaking_topics.split(',').map((topic, index) => (
-                  <span
-                    key={index}
-                    className="bg-white/20 text-white px-4 py-2 rounded-lg font-medium"
-                  >
-                    {topic.trim()}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Languages */}
-            {speaker.languages && (
-              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 border border-white/20">
-                <h3 className="text-2xl font-black text-white mb-4">Languages</h3>
-                <div className="flex flex-wrap gap-3">
-                  {speaker.languages.split(',').map((language, index) => (
-                    <span
-                      key={index}
-                      className="bg-white/20 text-white px-4 py-2 rounded-lg font-medium"
-                    >
-                      {language.trim()}
-                    </span>
-                  ))}
-                </div>
+            ) : (
+              <div className="w-32 h-32 rounded-full bg-gradient-to-br from-[#27465C] to-[#1e3a4a] flex items-center justify-center shadow-xl border-4 border-gray-100">
+                <span className="text-white text-4xl font-bold">
+                  {speaker.user_name.charAt(0).toUpperCase()}
+                </span>
               </div>
             )}
-          </div>
 
-          {/* Sidebar */}
-          <div className="space-y-8">
-            {/* Availability */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
-              <h3 className="text-xl font-black text-white mb-4">Availability</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-white">Status</span>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${
-                    speaker.availability_status === 'available' ? 'bg-green-500/20 text-green-300' :
-                    speaker.availability_status === 'busy' ? 'bg-yellow-500/20 text-yellow-300' :
-                    'bg-red-500/20 text-red-300'
-                  }`}>
-                    {speaker.availability_status}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-white">Response time</span>
-                  <span className="text-white/80">Within 24 hours</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-white">Notice period</span>
-                  <span className="text-white/80">2 weeks</span>
-                </div>
-              </div>
-            </div>
+            {/* Name and Title */}
+            <h1 className="text-3xl font-bold text-gray-900 mt-6 text-center">{speaker.user_name}</h1>
+            <h2 className="text-xl text-[#27465C] font-semibold mt-2 capitalize text-center">{speaker.expertise}</h2>
 
-            {/* Contact Info */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
-              <h3 className="text-xl font-black text-white mb-4">Quick Contact</h3>
-              <p className="text-white/80 text-sm mb-4">
-                Ready to book {speaker.user_name.split(' ')[0]} for your event? Send a request with your event details.
-              </p>
+            {/* Action Buttons */}
+            <div className="flex flex-wrap justify-center gap-3 mt-4 w-full max-w-2xl">
               <button
                 onClick={() => navigate(`/send-request/${speaker.id}`)}
-                className="w-full bg-white text-black font-medium py-3 px-4 rounded-lg hover:bg-gray-100 transition-all duration-300"
+                className="bg-[#27465C] text-white font-semibold py-2.5 px-5 rounded-lg hover:bg-[#1e3a4a] transition-all duration-300 shadow-lg hover:shadow-xl text-sm"
               >
-                Get Started
+                Send Request
+              </button>
+              <button
+                onClick={() => navigate(`/host/view-speaker-calendar/${speaker.id}`)}
+                className="bg-white text-[#27465C] border-2 border-[#27465C] font-semibold py-2.5 px-5 rounded-lg hover:bg-[#27465C] hover:text-white transition-all duration-300 shadow-lg hover:shadow-xl text-sm"
+              >
+                View Calendar
+              </button>
+              <button className="flex items-center justify-center gap-2 bg-gray-100 text-gray-700 border-2 border-gray-200 font-semibold py-2.5 px-5 rounded-lg hover:bg-gray-200 hover:border-gray-300 transition-all duration-300 shadow-lg hover:shadow-xl text-sm">
+                <Bookmark className="w-4 h-4" />
+                Save
               </button>
             </div>
 
-            {/* Similar Speakers */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
-              <h3 className="text-xl font-black text-white mb-4">Similar Speakers</h3>
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center gap-3 cursor-pointer hover:bg-white/10 p-2 rounded-lg transition-colors">
-                    <img
-                      src={`/img${i + 2}.png`}
-                      alt={`Speaker ${i}`}
-                      className="w-12 h-12 rounded-full object-cover"
-                    />
-                    <div className="flex-1">
-                      <div className="text-white font-medium text-sm">Dr. Expert {i}</div>
-                      <div className="text-white/70 text-xs">AI Specialist</div>
+            <p className="text-gray-600 mt-4 text-center">{speaker.industry}</p>
+
+            {/* Rating */}
+            <div className="flex items-center gap-2 mt-4">
+              <div className="flex">{renderStars(speaker.average_rating)}</div>
+              <span className="text-gray-700 font-semibold">{speaker.average_rating.toFixed(1)}</span>
+              <span className="text-gray-500 text-sm">(Rating)</span>
+            </div>
+
+            {/* About Section */}
+            <div className="w-full max-w-3xl text-center mt-6">
+              <p className="text-gray-700 leading-relaxed text-base">{speaker.bio}</p>
+            </div>
+
+            {/* Info Box */}
+            <div className="mt-6 w-full max-w-2xl bg-gray-50 border-2 border-gray-200 rounded-xl p-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {speaker.location && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <MapPin className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500 font-medium">Location</div>
+                      <div className="text-sm text-gray-900 font-semibold">{speaker.location}</div>
                     </div>
                   </div>
-                ))}
+                )}
+                {speaker.languages && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <Globe className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500 font-medium">Languages</div>
+                      <div className="text-sm text-gray-900 font-semibold">{speaker.languages}</div>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Clock className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500 font-medium">Experience</div>
+                    <div className="text-sm text-gray-900 font-semibold">{speaker.experience_years}+ years</div>
+                  </div>
+                </div>
+                {speaker.hourly_rate && (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <span className="text-amber-600 font-bold text-lg">$</span>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500 font-medium">Hourly Rate</div>
+                      <div className="text-sm text-gray-900 font-semibold">${speaker.hourly_rate}/hour</div>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-center gap-3 md:col-span-2">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    speaker.availability_status === 'available' ? 'bg-green-100' :
+                    speaker.availability_status === 'busy' ? 'bg-yellow-100' :
+                    'bg-red-100'
+                  }`}>
+                    <div className={`w-3 h-3 rounded-full ${
+                      speaker.availability_status === 'available' ? 'bg-green-500' :
+                      speaker.availability_status === 'busy' ? 'bg-yellow-500' :
+                      'bg-red-500'
+                    }`}></div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-gray-500 font-medium">Availability Status</div>
+                    <div className={`text-sm font-semibold capitalize ${
+                      speaker.availability_status === 'available' ? 'text-green-700' :
+                      speaker.availability_status === 'busy' ? 'text-yellow-700' :
+                      'text-red-700'
+                    }`}>{speaker.availability_status}</div>
+                  </div>
+                </div>
+
+                {/* Speaking Topics */}
+                <div className="md:col-span-2 pt-4 border-t border-gray-300">
+                  <div className="text-xs text-gray-500 font-medium mb-3">Speaking Topics</div>
+                  <div className="flex flex-wrap gap-2">
+                    {speaker.speaking_topics.split(',').map((topic, index) => (
+                      <span
+                        key={index}
+                        className="bg-[#27465C]/10 text-[#27465C] px-3 py-1.5 rounded-lg font-medium border border-[#27465C]/20 text-sm"
+                      >
+                        {topic.trim()}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Similar Speakers */}
+        {similarSpeakers.length > 0 && (
+          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-2xl mx-auto">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Similar Speakers</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {similarSpeakers.map((similarSpeaker) => (
+                <div
+                  key={similarSpeaker.id}
+                  onClick={() => navigate(`/speaker/${similarSpeaker.id}`)}
+                  className="flex flex-col items-center cursor-pointer hover:bg-gray-50 p-4 rounded-lg transition-all border border-transparent hover:border-gray-200"
+                >
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gray-200 flex-shrink-0 mb-3">
+                    {similarSpeaker.profile_image ? (
+                      <img
+                        src={similarSpeaker.profile_image}
+                        alt={similarSpeaker.user_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xl font-bold bg-gradient-to-br from-[#27465C] to-[#1e3a4a] text-white">
+                        {similarSpeaker.user_name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-center">
+                    <div className="text-gray-900 font-semibold text-sm">{similarSpeaker.user_name}</div>
+                    <div className="text-gray-600 text-xs capitalize mt-1">{similarSpeaker.expertise}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
