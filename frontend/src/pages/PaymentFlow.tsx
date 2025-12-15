@@ -12,8 +12,10 @@ import {
   AlertCircle,
   Lock,
   Building,
-  DollarSign
+  DollarSign,
+  Loader2
 } from 'lucide-react';
+import { ENDPOINTS } from '../utils/api';
 
 interface Event {
   id: number;
@@ -21,6 +23,8 @@ interface Event {
   description: string;
   speaker_name: string;
   organizer_name: string;
+  organizer_email?: string;
+  organizer_phone?: string;
   event_date: string;
   duration_minutes: number;
   location: string;
@@ -45,7 +49,7 @@ const PaymentFlow: React.FC = () => {
   const amount = searchParams.get('amount');
   
   const [event, setEvent] = useState<Event | null>(null);
-  const [currentStep, setCurrentStep] = useState<'confirm' | 'processing' | 'success'>('confirm');
+  const [currentStep, setCurrentStep] = useState<'method' | 'details' | 'confirm' | 'processing' | 'success'>('confirm');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [paymentDetails, setPaymentDetails] = useState({
     cardNumber: '',
