@@ -102,7 +102,6 @@ export default function FindSpeaker() {
   const [error, setError] = useState('');
   const [filters, setFilters] = useState({
     expertise: 'All',
-    availability: 'All',
     experience: 'All',
     priceRange: 'All',
     location: 'All',
@@ -129,7 +128,6 @@ export default function FindSpeaker() {
 
       if (searchTerm) params.append('search', searchTerm);
       if (filters.expertise !== 'All') params.append('expertise', filters.expertise);
-      if (filters.availability !== 'All') params.append('availability', filters.availability);
       if (filters.experience !== 'All') params.append('experience', filters.experience);
       if (filters.priceRange !== 'All') params.append('priceRange', filters.priceRange);
       if (filters.location !== 'All') params.append('location', filters.location);
@@ -204,7 +202,6 @@ export default function FindSpeaker() {
   // Generate filter options from all speakers (not filtered results)
   const filterOptions = {
     expertise: ['All', ...Array.from(new Set(allSpeakersForFilters.map(s => s.expertise).filter(Boolean)))],
-    availability: ['All', 'available', 'busy', 'unavailable'],
     experience: ['All', '0-5 years', '6-10 years', '11-15 years', '16-20 years', '20+ years'],
     priceRange: ['All', '$0-$2,500', '$2,500-$5,000', '$5,000-$10,000', '$10,000+'],
     location: ['All', ...Array.from(new Set(allSpeakersForFilters.map(s => s.location).filter(Boolean)))],
@@ -324,13 +321,6 @@ export default function FindSpeaker() {
               options={filterOptions.language}
               value={filters.language}
               onChange={(value) => handleFilterChange('language', value)}
-            />
-            <FilterDropdown
-              label="availability"
-              displayLabel="Availability"
-              options={filterOptions.availability}
-              value={filters.availability}
-              onChange={(value) => handleFilterChange('availability', value)}
             />
             <FilterDropdown
               label="priceRange"

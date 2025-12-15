@@ -148,7 +148,6 @@ const HostDashboard: React.FC = () => {
                 </div>
                 <div>
                   <h1 className="text-lg font-semibold text-gray-900">Connect & Inspire</h1>
-                  <p className="text-xs text-gray-500">Host Dashboard</p>
                 </div>
               </Link>
             </div>
@@ -245,107 +244,57 @@ const HostDashboard: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-semibold text-gray-900">Dashboard</h2>
-          <p className="text-sm text-gray-600 mt-1">Overview of your booking requests and events</p>
-        </div>
-
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {/* Pending Requests */}
-          <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Pending Requests</p>
-                <p className="text-3xl font-semibold text-gray-900 mt-2">{stats.pending_requests}</p>
-                <div className="flex items-center mt-2 text-sm">
-                  {trends.pending_requests >= 0 ? (
-                    <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                  ) : (
-                    <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-                  )}
-                  <span className={`${trends.pending_requests >= 0 ? 'text-green-600' : 'text-red-600'} font-medium`}>
-                    {Math.abs(trends.pending_requests || 0)}%
-                  </span>
-                  <span className="text-gray-500 ml-1">vs last month</span>
-                </div>
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <p className="text-xs font-medium text-gray-600 mb-2">Pending Requests</p>
+                <p className="text-2xl font-semibold text-gray-900">{stats.pending_requests}</p>
               </div>
-              <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                <Clock className="w-6 h-6 text-yellow-600" />
+              <div className="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                <Clock className="w-5 h-5 text-yellow-600" />
               </div>
             </div>
           </div>
 
           {/* Upcoming Events */}
-          <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Upcoming Events</p>
-                <p className="text-3xl font-semibold text-gray-900 mt-2">{stats.upcoming_events}</p>
-                <div className="flex items-center mt-2 text-sm">
-                  {trends.upcoming_events >= 0 ? (
-                    <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                  ) : (
-                    <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-                  )}
-                  <span className={`${trends.upcoming_events >= 0 ? 'text-green-600' : 'text-red-600'} font-medium`}>
-                    {Math.abs(trends.upcoming_events || 0)}%
-                  </span>
-                  <span className="text-gray-500 ml-1">vs last month</span>
-                </div>
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <p className="text-xs font-medium text-gray-600 mb-2">Upcoming Events</p>
+                <p className="text-2xl font-semibold text-gray-900">{stats.upcoming_events}</p>
               </div>
-              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Calendar className="w-6 h-6 text-blue-600" />
+              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                <Calendar className="w-5 h-5 text-blue-600" />
               </div>
             </div>
           </div>
 
           {/* Completed Events */}
-          <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Completed Events</p>
-                <p className="text-3xl font-semibold text-gray-900 mt-2">{stats.completed_events}</p>
-                <div className="flex items-center mt-2 text-sm">
-                  {trends.completed_events >= 0 ? (
-                    <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                  ) : (
-                    <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-                  )}
-                  <span className={`${trends.completed_events >= 0 ? 'text-green-600' : 'text-red-600'} font-medium`}>
-                    {Math.abs(trends.completed_events || 0)}%
-                  </span>
-                  <span className="text-gray-500 ml-1">vs last month</span>
-                </div>
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <p className="text-xs font-medium text-gray-600 mb-2">Completed Events</p>
+                <p className="text-2xl font-semibold text-gray-900">{stats.completed_events}</p>
               </div>
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <CheckCircle className="w-6 h-6 text-green-600" />
+              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                <CheckCircle className="w-5 h-5 text-green-600" />
               </div>
             </div>
           </div>
 
           {/* Total Requests */}
-          <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Requests</p>
-                <p className="text-3xl font-semibold text-gray-900 mt-2">{stats.total_requests}</p>
-                <div className="flex items-center mt-2 text-sm">
-                  {trends.total_requests >= 0 ? (
-                    <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                  ) : (
-                    <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-                  )}
-                  <span className={`${trends.total_requests >= 0 ? 'text-green-600' : 'text-red-600'} font-medium`}>
-                    {Math.abs(trends.total_requests || 0)}%
-                  </span>
-                  <span className="text-gray-500 ml-1">vs last month</span>
-                </div>
+          <div className="bg-white border border-gray-200 rounded-lg p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <p className="text-xs font-medium text-gray-600 mb-2">Total Requests</p>
+                <p className="text-2xl font-semibold text-gray-900">{stats.total_requests}</p>
               </div>
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                <FileText className="w-6 h-6 text-purple-600" />
+              <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                <FileText className="w-5 h-5 text-purple-600" />
               </div>
             </div>
           </div>
@@ -354,73 +303,81 @@ const HostDashboard: React.FC = () => {
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           {/* Requests Trend Chart */}
-          <div className="lg:col-span-2 bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between mb-6">
+          <div className="lg:col-span-2 bg-white border border-gray-200 rounded-lg p-6 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-3">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">Booking Requests Trend</h3>
                 <p className="text-sm text-gray-500 mt-1">Monthly request overview</p>
               </div>
-              <button className="text-sm text-[#27465C] hover:text-[#1e3a4a] font-medium flex items-center">
+              <button className="text-sm text-[#27465C] hover:text-[#1e3a4a] font-medium flex items-center self-start sm:self-auto">
                 View Report <ArrowUpRight className="w-4 h-4 ml-1" />
               </button>
             </div>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={requestsTrendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="month" stroke="#6b7280" style={{ fontSize: '12px' }} />
-                <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#fff',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '12px'
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-                <Line
-                  type="monotone"
-                  dataKey="requests"
-                  stroke="#27465C"
-                  strokeWidth={3}
-                  dot={{ fill: '#27465C', r: 5 }}
-                  activeDot={{ r: 7 }}
-                  name="Requests"
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <div className="w-full overflow-x-auto">
+              <div className="min-w-[400px]">
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={requestsTrendData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="month" stroke="#6b7280" style={{ fontSize: '12px' }} />
+                    <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#fff',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Line
+                      type="monotone"
+                      dataKey="requests"
+                      stroke="#27465C"
+                      strokeWidth={3}
+                      dot={{ fill: '#27465C', r: 5 }}
+                      activeDot={{ r: 7 }}
+                      name="Requests"
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
 
           {/* Status Distribution */}
-          <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Request Status</h3>
-            <p className="text-sm text-gray-500 mb-6">Current distribution</p>
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie
-                  data={statusDistributionData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {statusDistributionData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#fff',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '12px'
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="mt-4 space-y-2">
+          <div className="bg-white border border-gray-200 rounded-lg p-6 overflow-hidden">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-gray-900">Request Status</h3>
+              <p className="text-sm text-gray-500 mt-1">Current distribution</p>
+            </div>
+            <div className="flex justify-center">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie
+                    data={statusDistributionData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={90}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {statusDistributionData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#fff',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '12px'
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-6 space-y-3">
               {statusDistributionData.map((item, index) => (
                 <div key={index} className="flex items-center justify-between">
                   <div className="flex items-center">
@@ -437,60 +394,65 @@ const HostDashboard: React.FC = () => {
         {/* Weekly Activity & Performance Metrics */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           {/* Weekly Activity */}
-          <div className="lg:col-span-2 bg-white border border-gray-200 rounded-lg p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Weekly Activity</h3>
-                <p className="text-sm text-gray-500 mt-1">Events scheduled this week</p>
+          <div className="lg:col-span-2 bg-white border border-gray-200 rounded-lg p-6 overflow-hidden">
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-gray-900">Weekly Activity</h3>
+              <p className="text-sm text-gray-500 mt-1">Events scheduled this week</p>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <div className="min-w-[400px]">
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={activityData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="day" stroke="#6b7280" style={{ fontSize: '12px' }} />
+                    <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#fff',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Bar dataKey="events" fill="#27465C" radius={[8, 8, 0, 0]} name="Events" />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={activityData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="day" stroke="#6b7280" style={{ fontSize: '12px' }} />
-                <YAxis stroke="#6b7280" style={{ fontSize: '12px' }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#fff',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '12px'
-                  }}
-                />
-                <Bar dataKey="events" fill="#27465C" radius={[8, 8, 0, 0]} name="Events" />
-              </BarChart>
-            </ResponsiveContainer>
           </div>
 
           {/* Performance Metrics */}
           <div className="bg-white border border-gray-200 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">Performance Metrics</h3>
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-gray-900">Performance Metrics</h3>
+              <p className="text-sm text-gray-500 mt-1">Key indicators</p>
+            </div>
             <div className="space-y-6">
               <div>
                 <div className="flex justify-between text-sm mb-2">
-                  <span className="text-gray-600">Response Rate</span>
+                  <span className="text-gray-600 font-medium">Response Rate</span>
                   <span className="font-semibold text-gray-900">{performanceMetrics.response_rate || 0}%</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className="bg-green-600 h-2 rounded-full" style={{ width: `${performanceMetrics.response_rate || 0}%` }}></div>
+                <div className="w-full bg-gray-200 rounded-full h-2.5">
+                  <div className="bg-green-600 h-2.5 rounded-full transition-all" style={{ width: `${performanceMetrics.response_rate || 0}%` }}></div>
                 </div>
               </div>
               <div>
                 <div className="flex justify-between text-sm mb-2">
-                  <span className="text-gray-600">Success Rate</span>
+                  <span className="text-gray-600 font-medium">Success Rate</span>
                   <span className="font-semibold text-gray-900">{performanceMetrics.success_rate || 0}%</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${performanceMetrics.success_rate || 0}%` }}></div>
+                <div className="w-full bg-gray-200 rounded-full h-2.5">
+                  <div className="bg-blue-600 h-2.5 rounded-full transition-all" style={{ width: `${performanceMetrics.success_rate || 0}%` }}></div>
                 </div>
               </div>
               <div>
                 <div className="flex justify-between text-sm mb-2">
-                  <span className="text-gray-600">Avg. Response Time</span>
+                  <span className="text-gray-600 font-medium">Avg. Response Time</span>
                   <span className="font-semibold text-gray-900">{performanceMetrics.avg_response_time || 0} hrs</span>
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div className="bg-yellow-600 h-2 rounded-full" style={{ width: `${Math.min(100, (24 - (performanceMetrics.avg_response_time || 0)) / 24 * 100)}%` }}></div>
+                <div className="w-full bg-gray-200 rounded-full h-2.5">
+                  <div className="bg-yellow-600 h-2.5 rounded-full transition-all" style={{ width: `${Math.min(100, (24 - (performanceMetrics.avg_response_time || 0)) / 24 * 100)}%` }}></div>
                 </div>
               </div>
             </div>

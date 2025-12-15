@@ -137,26 +137,6 @@ const HostRequests: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-black text-white mb-2">Booking Requests</h1>
             <p className="text-white/80">View and manage your speaker booking requests</p>
           </div>
-
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pb-5">
-            <div className="bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20">
-              <div className="text-white/70 text-xs mb-1">Total Requests</div>
-              <div className="text-xl font-black text-white">{stats.total}</div>
-            </div>
-            <div className="bg-yellow-500/20 backdrop-blur-sm rounded-lg p-3 border border-yellow-500/30">
-              <div className="text-yellow-200 text-xs mb-1">Pending</div>
-              <div className="text-xl font-black text-yellow-100">{stats.pending}</div>
-            </div>
-            <div className="bg-green-500/20 backdrop-blur-sm rounded-lg p-3 border border-green-500/30">
-              <div className="text-green-200 text-xs mb-1">Accepted</div>
-              <div className="text-xl font-black text-green-100">{stats.accepted}</div>
-            </div>
-            <div className="bg-blue-500/20 backdrop-blur-sm rounded-lg p-3 border border-blue-500/30">
-              <div className="text-blue-200 text-xs mb-1">Completed</div>
-              <div className="text-xl font-black text-blue-100">{stats.completed}</div>
-            </div>
-          </div>
         </div>
       </div>
 
